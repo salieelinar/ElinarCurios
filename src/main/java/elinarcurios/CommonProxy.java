@@ -16,6 +16,7 @@ import elinarcurios.block.BlockBackpackLight;
 import elinarcurios.block.BlockElinarLight;
 import elinarcurios.block.BlockEternalChest;
 import elinarcurios.block.BlockPeaceTotem;
+import elinarcurios.block.BlockUniversalManaPool;
 import elinarcurios.block.BlockVoidChest;
 import elinarcurios.compat.StructureLibCompat;
 import elinarcurios.compat.ThaumcraftCompat;
@@ -65,6 +66,7 @@ import elinarcurios.recipe.ChaosOriginRecipes;
 import elinarcurios.recipe.FresnelLensRecipes;
 import elinarcurios.recipe.HighTierAssemblyLineRecipes;
 import elinarcurios.recipe.ReactorCoreRecipes;
+import elinarcurios.recipe.UniversalManaPoolRecipes;
 import elinarcurios.recipe.WirelessBatteryRecipes;
 import elinarcurios.util.PeaceTotemHandler;
 
@@ -143,6 +145,10 @@ public class CommonProxy {
         BlockEternalChest.register();
         BlockVoidChest.register();
         BlockBackpackLight.register();
+        // 寰宇魔法池：继承 Botania TilePool；按软联动处理，Botania 不在时整个类不加载。
+        if (Loader.isModLoaded("Botania")) {
+            BlockUniversalManaPool.register();
+        }
         if (Loader.isModLoaded("Thaumcraft")) {
             BlockElinarLight.register();
             ElinarWandLightHandler.register();
@@ -298,6 +304,10 @@ public class CommonProxy {
         // (原型配方,搬到 ElinarCurios 后保持与独立验证版一致;正式平衡配方另行替换)。
         if (Loader.isModLoaded("gregtech")) {
             HighTierAssemblyLineRecipes.register();
+        }
+        // 寰宇魔法池：1 普通池 + 8 混沌之源；Botania 的 ModBlocks.pool 在 init 阶段已就绪。
+        if (Loader.isModLoaded("Botania")) {
+            UniversalManaPoolRecipes.register();
         }
     }
 

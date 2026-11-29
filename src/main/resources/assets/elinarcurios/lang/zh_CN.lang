@@ -77,6 +77,11 @@ container.elinarVoidChest=虚界百宝箱
 tile.elinarVoidChest.name=虚界百宝箱
 tile.elinarVoidChest.tooltip.solidify=点击「固化」:箱内所有物品的数量统一变为 10 亿
 tile.elinarVoidChest.tooltip.dissociate=点击「解离」:箱内所有物品的数量统一变为 1
+
+# ---- 寰宇魔法池（Botania 软联动，long 共享账本） ----
+tile.universalManaPool.name=寰宇魔法池
+tile.universalManaPool.tooltip.flavor=§6§o从以太中提取魔力，从深渊中攫取永恒
+tile.universalManaPool.hud=共享魔力：%s
 button.elinarcurios.solidify=固化
 button.elinarcurios.dissociate=解离
 

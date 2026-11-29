@@ -77,6 +77,11 @@ container.elinarVoidChest=Void Treasure Chest
 tile.elinarVoidChest.name=Void Treasure Chest
 tile.elinarVoidChest.tooltip.solidify=Click "Solidify": every item in the chest is set to 1,000,000,000
 tile.elinarVoidChest.tooltip.dissociate=Click "Dissociate": every item in the chest is set to 1
+
+# ---- Universal Mana Pool (Botania soft integration, long shared account) ----
+tile.universalManaPool.name=Universal Mana Pool
+tile.universalManaPool.tooltip.flavor=§6§oDraw mana from the aether, seize eternity from the abyss.
+tile.universalManaPool.hud=Shared mana: %s
 button.elinarcurios.solidify=Solidify
 button.elinarcurios.dissociate=Dissociate
 
