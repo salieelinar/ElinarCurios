@@ -20,6 +20,7 @@ import elinarcurios.block.BlockVoidChest;
 import elinarcurios.compat.StructureLibCompat;
 import elinarcurios.compat.ThaumcraftCompat;
 import elinarcurios.core.GuiHandler;
+import elinarcurios.item.ItemChaosOrigin;
 import elinarcurios.item.ItemElinarFresnelLens;
 import elinarcurios.item.ItemElinarReactorCore;
 import elinarcurios.item.ItemElinarTianxuanCore;
@@ -60,6 +61,7 @@ import elinarcurios.player.BackpackBuffHandler;
 import elinarcurios.player.ElinarWandLightHandler;
 import elinarcurios.player.PlayerEventHandler;
 import elinarcurios.player.WandPoolSaveHandler;
+import elinarcurios.recipe.ChaosOriginRecipes;
 import elinarcurios.recipe.FresnelLensRecipes;
 import elinarcurios.recipe.HighTierAssemblyLineRecipes;
 import elinarcurios.recipe.ReactorCoreRecipes;
@@ -69,6 +71,11 @@ import elinarcurios.util.PeaceTotemHandler;
 public class CommonProxy {
 
     public void preInit() {
+        // 混沌之源：9 个原版龙蛋压缩而成，蕴含全部源质；只在后期 LES 提炼。
+        // 物品本身不引用 TC/GT 类型，任何环境都注册。
+        ItemChaosOrigin.instance = new ItemChaosOrigin();
+        GameRegistry.registerItem(ItemChaosOrigin.instance, "ChaosOrigin");
+
         final ItemInfiniteBackpack item = new ItemInfiniteBackpack();
         ItemInfiniteBackpack.instance = item;
         GameRegistry.registerItem(item, "InfiniteBackpack");
@@ -295,6 +302,11 @@ public class CommonProxy {
     }
 
     public void postInit() {
+        // GT 配方走 postInit（GT 的配方图和 RA 在 init 之后才完全就绪，GT 惯例也是 postInit）。
+        if (Loader.isModLoaded("gregtech")) {
+            // 混沌之源：9 龙蛋 → 1，UV 电压 / 60 秒（格雷压缩机配方）。
+            ChaosOriginRecipes.register();
+        }
         // StructureLib 的「多方块机器全息投影仪」在生存自动搭建时通过 InventoryUtility 的注册表
         // 寻找方块来源。把无尽背包注册进去（穿在身上 / 放在物品栏两种形态都覆盖）。
         // 守卫必须写在调用点：StructureLibCompat 在类加载阶段就引用 structurelib 的类型，

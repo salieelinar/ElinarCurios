@@ -15,6 +15,7 @@ import net.minecraft.item.Item;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
@@ -68,6 +69,16 @@ public final class ElinarCurios {
     public void postInit(final FMLPostInitializationEvent event) {
         proxy.postInit();
         elinarcurios.machine.ElinarMachines.registerRecipes();
+    }
+
+    @Mod.EventHandler
+    public void loadComplete(final FMLLoadCompleteEvent event) {
+        // 混沌之源的全部源质：LoadComplete 时所有 mod（含 TC 与 addon）的 aspect 已经注册完。
+        // 必须用 @Mod.EventHandler —— 1.7.10 的 FMLLoadCompleteEvent 是 FML 加载状态事件
+        // （FMLEvent），不是 EventBus 的 Event 子类，@SubscribeEvent 注册会直接抛异常。
+        if (cpw.mods.fml.common.Loader.isModLoaded("Thaumcraft")) {
+            elinarcurios.compat.ChaosOriginAspects.registerAll();
+        }
     }
 
     @Mod.EventHandler

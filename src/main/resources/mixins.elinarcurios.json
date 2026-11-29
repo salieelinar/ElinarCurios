@@ -20,6 +20,7 @@
     "MixinMTEPurificationUnitBaryonicPerfection",
     "MixinHazardProtection",
     "MixinWandManager",
+    "MixinThaumcraftApiHelper",
 
 
     "MixinGeneticsUtil",

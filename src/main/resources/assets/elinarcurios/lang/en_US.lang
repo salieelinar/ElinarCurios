@@ -254,3 +254,6 @@ elinarcurios.beamvoid.desc.chamber.2=Unlinked: only displays the last packet, st
 elinarcurios.beamvoid.desc.chamber.3=Data Stick: left-click storage, right-click this block; sneak-right-click to unlink.
 elinarcurios.beamvoid.desc.chamber.4=Reconnects automatically after the storage is moved (by UUID).
 elinarcurios.clear.blocked=The Infinite Backpack protects this player's inventory; /clear was cancelled.
+
+# ---- Chaos Origin (2026-11-29: 9 dragon eggs -> 1, all aspects x256, LES only) ----
+item.chaosOrigin.name=Chaos Origin
