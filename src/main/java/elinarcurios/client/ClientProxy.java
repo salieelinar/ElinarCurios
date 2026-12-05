@@ -26,9 +26,7 @@ import elinarcurios.gui.GuiLunchBox;
 import elinarcurios.item.ItemElinarWand;
 import elinarcurios.network.BagOverlaySyncPacket;
 import elinarcurios.player.BagProperty;
-import elinarcurios.tile.TileUniversalManaPool;
 import elinarcurios.util.BagSettings;
-import vazkii.botania.client.render.tile.RenderTilePool;
 
 @SideOnly(Side.CLIENT)
 public final class ClientProxy extends CommonProxy {
@@ -75,9 +73,8 @@ public final class ClientProxy extends CommonProxy {
         if (Loader.isModLoaded("modularui2")) {
             BagOverlayMui2InputCompat.register();
         }
-        // 寰宇魔法池世界渲染：复用 Botania 的创造池 TESR（TE 继承 TilePool，block meta 固定 1）。
         if (Loader.isModLoaded("Botania")) {
-            ClientRegistry.bindTileEntitySpecialRenderer(TileUniversalManaPool.class, new RenderTilePool());
+            RenderUniversalManaPool.register();
         }
     }
 

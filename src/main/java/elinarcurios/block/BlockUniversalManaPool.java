@@ -31,20 +31,16 @@ import elinarcurios.tile.TileUniversalManaPool;
 import vazkii.botania.api.internal.VanillaPacketDispatcher;
 import vazkii.botania.api.wand.IWandHUD;
 import vazkii.botania.api.wand.IWandable;
-import vazkii.botania.client.lib.LibRenderIDs;
 import vazkii.botania.common.block.ModBlocks;
 
 /**
- * 寰宇魔法池方块：外观直接复用 Botania 创造魔力池（TE 的 block metadata 固定为 1，
- * {@code RenderTilePool} 会选创造池模型/贴图），因此不需要新增任何美术资源。
- *
- * <p>
  * 方块只负责放置/归属、注入碰撞、比较器、魔杖 HUD 和渲染入口；mana 的 long 账本在
  * {@link TileUniversalManaPool} + {@code UniversalManaData}。
  */
 public class BlockUniversalManaPool extends BlockContainer implements IWandHUD, IWandable {
 
     public static BlockUniversalManaPool instance;
+    public static int renderId = -1;
 
     public BlockUniversalManaPool() {
         super(Material.rock);
@@ -68,7 +64,7 @@ public class BlockUniversalManaPool extends BlockContainer implements IWandHUD, 
     }
 
     // ==================================================================
-    // 外观：复用 Botania 创造池
+    // 外观
     // ==================================================================
 
     @Override
@@ -79,7 +75,7 @@ public class BlockUniversalManaPool extends BlockContainer implements IWandHUD, 
 
     @Override
     public int getRenderType() {
-        return LibRenderIDs.idPool;
+        return renderId;
     }
 
     @Override

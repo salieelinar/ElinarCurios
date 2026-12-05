@@ -75,6 +75,12 @@ public class TileUniversalManaPool extends TilePool {
     // 外观 / 归属
     // ==================================================================
 
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getRenderBoundingBox() {
+        return AxisAlignedBB.getBoundingBox(xCoord, yCoord, zCoord, xCoord + 1, yCoord + 1, zCoord + 1);
+    }
+
     public String getOwnerUUID() {
         return ownerUUID;
     }
