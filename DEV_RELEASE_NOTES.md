@@ -2,3 +2,5 @@
 - 调整无尽背包肩带，为护甲留出空间。
 
 适用 GTNH 2.9.0 stable。多人游戏请同步更新客户端和服务端。
+
+<!-- Managed from DEV_RELEASE_NOTES.md -->

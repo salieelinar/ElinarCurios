@@ -5,9 +5,11 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import tempfile
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+from zipfile import ZipFile
 
 
 def fetch(url):
@@ -31,6 +33,16 @@ def release_asset(repo, tag, name):
 
 
 def download(source, destination):
+    if source.startswith("zip+"):
+        with tempfile.TemporaryFile() as archive:
+            with fetch(source[4:]) as response:
+                shutil.copyfileobj(response, archive)
+            with ZipFile(archive) as pack:
+                entry = next(name for name in pack.namelist() if name.rsplit("/", 1)[-1] == destination.name)
+                with pack.open(entry) as jar, destination.open("wb") as output:
+                    shutil.copyfileobj(jar, output)
+        return
+
     if source.startswith("https://"):
         with fetch(source) as response, destination.open("wb") as output:
             shutil.copyfileobj(response, output)
