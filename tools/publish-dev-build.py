@@ -57,6 +57,7 @@ def notes_only(data, summary):
 
 
 def publish(data, summary, version, jar):
+    label = f"ElinarCurios-{version}.jar"
     with jar.open("rb") as file:
         checksum = hashlib.file_digest(file, "sha256").hexdigest()
     digest = f"sha256:{checksum}"
@@ -77,14 +78,17 @@ def publish(data, summary, version, jar):
             backup = f"ElinarCurios-dev-build-backup-{current['id']}.jar"
             rename_asset(current, backup, current["label"])
         try:
-            rename_asset(staged, ASSET_NAME, version)
+            rename_asset(staged, ASSET_NAME, label)
         except subprocess.CalledProcessError:
             if backup and not find_asset(release(), ASSET_NAME):
                 rename_asset(current, ASSET_NAME, current["label"])
             raise
 
+    elif current["label"] != label:
+        rename_asset(current, ASSET_NAME, label)
+
     active = find_asset(release(), ASSET_NAME)
-    if not active or active["state"] != "uploaded" or active["digest"] != digest:
+    if not active or active["state"] != "uploaded" or active["digest"] != digest or active["label"] != label:
         raise RuntimeError("The stable download does not match the built JAR")
     url = active["browser_download_url"]
     update_notes(f"## {version}\n\n[下载本版 JAR]({url})\n\n{summary}\n")
