@@ -1,11 +1,13 @@
 package elinarcurios.client.model;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelRenderer;
+import net.minecraft.client.renderer.GLAllocation;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.model.AdvancedModelLoader;
+import net.minecraftforge.client.model.IModelCustom;
 
 import org.lwjgl.opengl.GL11;
 
@@ -15,7 +17,7 @@ import elinarcurios.common.Reference;
 
 /** The worn backpack, built around the dimensions of the vanilla player torso. */
 @SideOnly(Side.CLIENT)
-public final class ModelBackpack extends ModelBase {
+public final class ModelBackpack {
 
     private static final ResourceLocation SHELL = new ResourceLocation(
         Reference.MOD_ID,
@@ -24,44 +26,47 @@ public final class ModelBackpack extends ModelBase {
         Reference.MOD_ID,
         "textures/models/spacetimeBackpackWindow.png");
     private static final int ATLAS_COLUMNS = 8;
-    private static final int FRAME_SIZE = 24;
-    private static final int ATLAS_SIZE = 256;
+    private static final int FRAME_SIZE = 96;
+    private static final int ATLAS_SIZE = 1024;
     private static final int FRAME_TIME = 2;
 
-    private final ModelRenderer shell;
+    private static final ResourceLocation GEOMETRY = new ResourceLocation(
+        Reference.MOD_ID,
+        "models/spacetimeBackpack.obj");
+    private IModelCustom mesh;
+    private int shellList;
+    private int bareHarnessList;
+    private int armorHarnessList;
 
-    public ModelBackpack() {
-        textureWidth = 64;
-        textureHeight = 64;
-
-        shell = new ModelRenderer(this, 0, 0);
-        shell.addBox(-3.5F, 2.0F, 2.5F, 7, 9, 3);
-        addPart(0, 13, -4.0F, 3.0F, 2.85F, 8, 7, 2);
-        addPart(22, 0, -3.0F, 3.0F, 5.35F, 6, 6, 1); // Window frame
-        addPart(22, 9, -3.25F, 1.0F, 3.4F, 2, 2, 2);
-        addPart(22, 9, 1.25F, 1.0F, 3.4F, 2, 2, 2);
-        addPart(22, 23, -4.15F, 5.65F, 4.1F, 1, 2, 2);
-        addPart(22, 23, 3.15F, 5.65F, 4.1F, 1, 2, 2);
-
-        addHarness(-3.0F, -2.65F);
-        addHarness(2.0F, 1.65F);
+    private int compilePart(final String group) {
+        final int list = GLAllocation.generateDisplayLists(1);
+        GL11.glNewList(list, GL11.GL_COMPILE);
+        try {
+            mesh.renderPart(group);
+        } finally {
+            GL11.glEndList();
+        }
+        return list;
     }
 
-    private void addHarness(final float shoulderX, final float buckleX) {
-        addPart(32, 9, shoulderX, 0.5F, -2.75F, 1, 1, 6);
-        addPart(32, 18, shoulderX, 1.5F, -2.75F, 1, 7, 1);
-        addPart(22, 16, buckleX, 9.0F, 5.35F, 1, 2, 1);
-        addPart(32, 28, buckleX, 9.4F, 5.6F, 1, 1, 1);
+    private void renderShell(final float scale, final boolean armored) {
+        if (mesh == null) {
+            mesh = AdvancedModelLoader.loadModel(GEOMETRY);
+            shellList = compilePart("Shell");
+            bareHarnessList = compilePart("Harness");
+            armorHarnessList = compilePart("ArmorHarness");
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glScalef(scale, scale, scale);
+            GL11.glCallList(shellList);
+            GL11.glCallList(armored ? armorHarnessList : bareHarnessList);
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
-    private void addPart(final int u, final int v, final float x, final float y, final float z, final int width,
-        final int height, final int depth) {
-        final ModelRenderer part = new ModelRenderer(this, u, v);
-        part.addBox(x, y, z, width, height, depth);
-        shell.addChild(part);
-    }
-
-    public void renderWorn(final ModelRenderer torso, final float scale, final long worldTicks) {
+    public void renderWorn(final ModelRenderer torso, final float scale, final long worldTicks, final boolean armored) {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(torso.rotationPointX * scale, torso.rotationPointY * scale, torso.rotationPointZ * scale);
@@ -70,8 +75,7 @@ public final class ModelBackpack extends ModelBase {
             GL11.glRotatef((float) Math.toDegrees(torso.rotateAngleX), 1.0F, 0.0F, 0.0F);
 
             Minecraft.getMinecraft().renderEngine.bindTexture(SHELL);
-            shell.render(scale);
-            drawPanel(scale, 1.26F, 9.56F, 10.48F, 5.51F, 0.0, 40.0 / 64.0, 14.0 / 64.0, 46.0 / 64.0);
+            renderShell(scale, armored);
             renderWindow(scale, worldTicks);
         } finally {
             GL11.glPopMatrix();
@@ -90,32 +94,32 @@ public final class ModelBackpack extends ModelBase {
                 OpenGlHelper.lightmapTexUnit,
                 Math.max(previousTorchLight, 176.0F),
                 Math.max(previousSkyLight, 176.0F));
-            drawPanel(
-                scale,
-                2.55F,
-                3.45F,
-                8.55F,
-                6.36F,
-                (u + 0.5) / ATLAS_SIZE,
-                (v + 0.5) / ATLAS_SIZE,
-                (u + FRAME_SIZE - 0.5) / ATLAS_SIZE,
-                (v + FRAME_SIZE - 0.5) / ATLAS_SIZE);
+            drawGlass(scale, u, v);
         } finally {
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, previousTorchLight, previousSkyLight);
         }
     }
 
-    private static void drawPanel(final float scale, final float halfWidth, final float top, final float bottom,
-        final float depth, final double u0, final double v0, final double u1, final double v1) {
+    // Cut corners of the glass in the same reference coordinates as the OBJ.
+    private static final int[] GLASS_X = { 83, 69, 69, 83, 204, 218, 218, 204 };
+    private static final int[] GLASS_Y = { 105, 119, 225, 239, 239, 225, 119, 105 };
+
+    private static void drawGlass(final float scale, final int frameU, final int frameV) {
         final Tessellator tessellator = Tessellator.instance;
-        final float x = halfWidth * scale;
-        final float z = depth * scale;
-        tessellator.startDrawingQuads();
+        tessellator.startDrawing(GL11.GL_TRIANGLE_FAN);
         tessellator.setNormal(0.0F, 0.0F, 1.0F);
-        tessellator.addVertexWithUV(-x, top * scale, z, u0, v0);
-        tessellator.addVertexWithUV(x, top * scale, z, u1, v0);
-        tessellator.addVertexWithUV(x, bottom * scale, z, u1, v1);
-        tessellator.addVertexWithUV(-x, bottom * scale, z, u0, v1);
+        for (int i = 0; i < GLASS_X.length; i++) {
+            final int x = GLASS_X[i];
+            final int y = GLASS_Y[i];
+            final double u = frameU + 0.5 + (x - 69) / 149.0 * (FRAME_SIZE - 1);
+            final double v = frameV + 0.5 + (y - 105) / 134.0 * (FRAME_SIZE - 1);
+            tessellator.addVertexWithUV(
+                (144 - x) / 34.0 * scale,
+                (0.85 + y / 34.0) * scale,
+                5.99 * scale,
+                u / ATLAS_SIZE,
+                v / ATLAS_SIZE);
+        }
         tessellator.draw();
     }
 }
