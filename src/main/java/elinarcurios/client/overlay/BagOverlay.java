@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -19,7 +18,8 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import elinarcurios.ElinarCurios;
 import elinarcurios.client.RenderItemInfinity;
-import elinarcurios.common.Reference;
+import elinarcurios.gui.BackpackButton;
+import elinarcurios.gui.BackpackButton.Style;
 import elinarcurios.item.ItemInfiniteBackpack;
 import elinarcurios.network.EquipUnequipBagPacket;
 
@@ -35,10 +35,6 @@ import elinarcurios.network.EquipUnequipBagPacket;
 @SideOnly(Side.CLIENT)
 public final class BagOverlay {
 
-    private static final ResourceLocation TEXTURE = new ResourceLocation(
-        Reference.MOD_ID,
-        "textures/gui/infiniteBackpack.png");
-
     private static final RenderItemInfinity ITEM_RENDERER = new RenderItemInfinity();
 
     private static final int COLUMNS = 27;
@@ -49,12 +45,11 @@ public final class BagOverlay {
     private static final int BUTTON_Y = 3;
     private static final int PAGE_TAB_WIDTH = 13;
     private static final int PAGE_TAB_STEP = 15;
-    private static final int BUFF_WIDTH = 34;
+    private static final int BUFF_WIDTH = 44;
     private static final int BUTTON_HEIGHT = 13;
     private static final int EQUIP_WIDTH = 52;
     private static final int EQUIP_MARGIN = 56;
-    private static final int BUFF_STEP = 38;
-    private static final double TEXTURE_SIZE = 500.0;
+    private static final int BUFF_STEP = 47;
 
     private BagOverlay() {}
 
@@ -129,12 +124,7 @@ public final class BagOverlay {
         GL11.glClearDepth(1.0);
         GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
 
-        // Drop shadow + hard border: makes the panel read as its own window instead of a
-        // slab of GUI texture glued onto the screen below it.
-        rect(x - 3, y - 3, x + width + 3, y + height + 3, 0x50000000);
-        rect(x - 1, y - 1, x + width + 1, y + height + 1, 0xFF000000);
-
-        drawBackground(mc, x, y, width, height);
+        BackpackButton.background(mc, BackpackButton.OVERLAY, x, y, width, height);
         drawTitle(mc, x, y);
         drawPageTabs(mc, x, y, mouseX, mouseY);
         drawBuffButtons(mc, x, y, width, mouseX, mouseY);
@@ -152,23 +142,8 @@ public final class BagOverlay {
         GL11.glPopAttrib();
     }
 
-    private static void drawBackground(final Minecraft mc, final int x, final int y, final int width,
-        final int height) {
-        mc.getTextureManager()
-            .bindTexture(TEXTURE);
-        final Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.setColorOpaque(255, 255, 255);
-        final double vMax = height / TEXTURE_SIZE;
-        tessellator.addVertexWithUV(x, y + height, 0, 0.0, vMax);
-        tessellator.addVertexWithUV(x + width, y + height, 0, 1.0, vMax);
-        tessellator.addVertexWithUV(x + width, y, 0, 1.0, 0.0);
-        tessellator.addVertexWithUV(x, y, 0, 0.0, 0.0);
-        tessellator.draw();
-    }
-
     private static void drawTitle(final Minecraft mc, final int x, final int y) {
-        mc.fontRenderer.drawString(I18n.format("container.infiniteBackpack"), x + 7, y + 7, 0x404040);
+        mc.fontRenderer.drawString(I18n.format("container.infiniteBackpack"), x + 36, y + 5, BackpackButton.INK);
     }
 
     private static void drawPageTabs(final Minecraft mc, final int x, final int y, final int mouseX, final int mouseY) {
@@ -176,13 +151,14 @@ public final class BagOverlay {
         for (int i = 0; i < ItemInfiniteBackpack.PAGE_COUNT; i++) {
             final int buttonX = startX + i * PAGE_TAB_STEP;
             final int buttonY = y + BUTTON_Y;
-            drawMiniButton(
+            BackpackButton.draw(
                 mc,
                 buttonX,
                 buttonY,
                 PAGE_TAB_WIDTH,
                 BUTTON_HEIGHT,
                 Integer.toString(i + 1),
+                Style.FLAT_TAB,
                 BagOverlayState.getPage() == i,
                 hovered(mouseX, mouseY, buttonX, buttonY, PAGE_TAB_WIDTH, BUTTON_HEIGHT));
         }
@@ -195,14 +171,15 @@ public final class BagOverlay {
             final int buttonX = x + width - EQUIP_MARGIN - (count - i) * BUFF_STEP;
             final int buttonY = y + BUTTON_Y;
             final boolean enabled = BagOverlayState.isBuffEnabled(i);
-            drawMiniButton(
+            BackpackButton.draw(
                 mc,
                 buttonX,
                 buttonY,
                 BUFF_WIDTH,
                 BUTTON_HEIGHT,
-                I18n.format(ItemInfiniteBackpack.BUFF_LANG_KEYS[i]) + (enabled ? "\u221a" : "\u00d7"),
-                false,
+                (enabled ? "\u221a " : "- ") + I18n.format(ItemInfiniteBackpack.BUFF_LANG_KEYS[i]),
+                Style.STEP,
+                enabled,
                 hovered(mouseX, mouseY, buttonX, buttonY, BUFF_WIDTH, BUTTON_HEIGHT));
         }
     }
@@ -213,13 +190,14 @@ public final class BagOverlay {
         final int buttonY = y + BUTTON_Y;
         final String label = I18n
             .format(BagOverlayState.getFrom() == 0 ? "button.elinarcurios.unequip" : "button.elinarcurios.equip");
-        drawMiniButton(
+        BackpackButton.draw(
             mc,
             buttonX,
             buttonY,
             EQUIP_WIDTH,
             BUTTON_HEIGHT,
             label,
+            Style.ACTION,
             false,
             hovered(mouseX, mouseY, buttonX, buttonY, EQUIP_WIDTH, BUTTON_HEIGHT));
     }
@@ -293,22 +271,6 @@ public final class BagOverlay {
         for (int i = 0; i < lines.size(); i++) {
             mc.fontRenderer.drawStringWithShadow(lines.get(i), tooltipX, tooltipY + i * 10, 0xFFFFFF);
         }
-    }
-
-    private static void drawMiniButton(final Minecraft mc, final int x, final int y, final int width, final int height,
-        final String label, final boolean selected, final boolean hovered) {
-        final int background = hovered ? 0xCCFFFFFF : selected ? 0xCCFFD700 : 0xAA555555;
-        rect(x, y, x + width, y + height, background);
-        rect(x, y, x + width, y + 1, 0xFF101010);
-        rect(x, y + height - 1, x + width, y + height, 0xFF101010);
-        rect(x, y, x + 1, y + height, 0xFF101010);
-        rect(x + width - 1, y, x + width, y + height, 0xFF101010);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        mc.fontRenderer.drawStringWithShadow(
-            label,
-            x + (width - mc.fontRenderer.getStringWidth(label)) / 2,
-            y + (height - 8) / 2 + 1,
-            0xFFFFFF);
     }
 
     /** Solid rectangle; expects nothing about the caller's GL state and restores it. */
@@ -444,7 +406,7 @@ public final class BagOverlay {
     // ------------------------------------------------------------------ geometry
 
     private static int pageTabStart() {
-        return 7 + Minecraft.getMinecraft().fontRenderer.getStringWidth(I18n.format("container.infiniteBackpack")) + 10;
+        return 36 + Minecraft.getMinecraft().fontRenderer.getStringWidth(I18n.format("container.infiniteBackpack")) + 8;
     }
 
     private static boolean hovered(final int mouseX, final int mouseY, final int x, final int y, final int width,
