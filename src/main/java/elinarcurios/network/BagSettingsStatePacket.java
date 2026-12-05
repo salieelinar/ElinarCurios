@@ -26,7 +26,7 @@ public class BagSettingsStatePacket implements IMessage {
     @Override
     public void fromBytes(final ByteBuf buf) {
         final int count = Math.min(BagSettings.COUNT, buf.readByte());
-        values = new float[BagSettings.COUNT];
+        values = BagSettings.readAll(null);
         for (int i = 0; i < count; i++) values[i] = buf.readFloat();
     }
 

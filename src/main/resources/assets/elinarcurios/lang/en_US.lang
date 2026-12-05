@@ -67,6 +67,7 @@ elinarcurios.config.buffWellFed=Well Fed
 elinarcurios.config.buffVampiricAura=Vampiric Aura
 elinarcurios.config.buffSoulCross=Soul Cross
 elinarcurios.config.itemMagnetRadius=Item attraction radius (1-64 blocks)
+elinarcurios.config.tossDelaySeconds=Own drop magnet delay (1-640 s)
 elinarcurios.config.on=ON
 elinarcurios.config.off=OFF
 tile.peaceTotem.name=Peace Totem

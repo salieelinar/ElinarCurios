@@ -14,6 +14,7 @@ import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 
@@ -24,6 +25,7 @@ import elinarcurios.ElinarCurios;
 import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 import elinarcurios.util.DeArmorCompat;
+import elinarcurios.util.ManualItemToss;
 
 /**
  * Movement / auxiliary abilities granted by the worn Infinite Backpack.
@@ -85,8 +87,8 @@ public final class BackpackAbilityHandler {
         final List<EntityItem> items = player.worldObj
             .getEntitiesWithinAABB(EntityItem.class, player.boundingBox.expand(radius, radius, radius));
         for (final EntityItem item : items) {
-            if (item.isDead || item.delayBeforeCanPickup > 0 || item.getDistanceSqToEntity(player) > radius * radius)
-                continue;
+            if (item.isDead || item.getDistanceSqToEntity(player) > radius * radius
+                || !ManualItemToss.canAttract(player, item)) continue;
             final String owner = item.func_145798_i();
             if (owner != null && item.lifespan - item.age > 200 && !owner.equals(player.getCommandSenderName()))
                 continue;
@@ -176,6 +178,11 @@ public final class BackpackAbilityHandler {
     }
 
     // ---------------------------------------------------------------- events
+
+    @SubscribeEvent
+    public void onItemToss(final ItemTossEvent event) {
+        ManualItemToss.mark(event.player, event.entityItem);
+    }
 
     @SubscribeEvent
     public void onLivingJump(final LivingEvent.LivingJumpEvent event) {

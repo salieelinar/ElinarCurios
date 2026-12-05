@@ -13,7 +13,6 @@ import elinarcurios.item.ItemInfiniteBackpack;
  * <p>
  * Settings 0-11 are the original movement/perception page (page 1); 12-21 are the health + potion
  * page 2 (2 custom health values, 7 potion buffs and the miner light); page 3 contains passive effects.
- * New settings default to 0 (off), so existing bags keep their old behaviour.
  */
 public final class BagSettings {
 
@@ -50,14 +49,15 @@ public final class BagSettings {
     public static final int BUFF_VAMPIRIC_AURA = 23;
     public static final int BUFF_SOUL_CROSS = 24;
     public static final int ITEM_MAGNET_RADIUS = 25;
+    public static final int TOSS_DELAY_SECONDS = 26;
 
-    public static final int COUNT = 26;
+    public static final int COUNT = 27;
 
     /** NBT keys, in setting id order. */
     public static final String[] KEYS = { "flight", "flySpeed", "flyVertical", "flyLock", "flyInertia", "walkSpeed",
         "jump", "hillStep", "mineBoost", "naturalist", "reveal", "nodes", "healthBonus", "healthRegen",
         "buffResistance", "buffAbsorption", "buffHaste", "buffStrength", "buffJump", "buffReflect", "buffVisRegen",
-        "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius" };
+        "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -68,14 +68,15 @@ public final class BagSettings {
         "elinarcurios.config.buffResistance", "elinarcurios.config.buffAbsorption", "elinarcurios.config.buffHaste",
         "elinarcurios.config.buffStrength", "elinarcurios.config.buffJump", "elinarcurios.config.buffReflect",
         "elinarcurios.config.buffVisRegen", "elinarcurios.config.buffMineLight", "elinarcurios.config.buffWellFed",
-        "elinarcurios.config.buffVampiricAura", "elinarcurios.config.buffSoulCross", "elinarcurios.config.itemMagnetRadius" };
+        "elinarcurios.config.buffVampiricAura", "elinarcurios.config.buffSoulCross",
+        "elinarcurios.config.itemMagnetRadius", "elinarcurios.config.tossDelaySeconds" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
-        true, false, false, false, false, false, false, false, false, false, false, true, true, true, false };
+        true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
-        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F };
+        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
-        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F };
+        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F };
 
     private BagSettings() {}
 
@@ -87,7 +88,7 @@ public final class BagSettings {
     public static int pageOf(final int id) {
         if (id >= 0 && id <= NODES) return 1;
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
-        if (id >= BUFF_WELL_FED && id <= ITEM_MAGNET_RADIUS) return 3;
+        if (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS) return 3;
         return 0;
     }
 
@@ -106,7 +107,7 @@ public final class BagSettings {
     }
 
     public static float minValue(final int id) {
-        return 0F;
+        return id == TOSS_DELAY_SECONDS ? 1F : 0F;
     }
 
     public static float maxValue(final int id) {
@@ -148,7 +149,8 @@ public final class BagSettings {
 
     public static float clamp(final int id, final float value) {
         if (isBoolean(id)) return value == 0F ? 0F : 1F;
-        if (id == ITEM_MAGNET_RADIUS) return Math.max(0, Math.min(Math.round(value), (int) maxValue(id)));
+        if (id == ITEM_MAGNET_RADIUS || id == TOSS_DELAY_SECONDS)
+            return Math.max(minValue(id), Math.min(Math.round(value), maxValue(id)));
         final float max = maxValue(id);
         if (value < 0F) return 0F;
         return value > max ? max : value;

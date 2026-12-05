@@ -63,6 +63,7 @@ elinarcurios.config.buffWellFed=饱食
 elinarcurios.config.buffVampiricAura=吸血光环
 elinarcurios.config.buffSoulCross=噬魂
 elinarcurios.config.itemMagnetRadius=物品吸引距离（1–64 格）
+elinarcurios.config.tossDelaySeconds=手动丢物吸引延迟（1–640 秒）
 elinarcurios.config.on=开
 elinarcurios.config.off=关
 tile.peaceTotem.name=和平图腾
