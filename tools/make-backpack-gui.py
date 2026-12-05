@@ -63,6 +63,33 @@ def latches(d,w,h):
         plate(d,x+3,h-5,5,2,0,"#50687e")
 
 
+def backpack_frame(body, ears):
+    """Add raised square ears, stepped corner guards and the model's pink buckle."""
+    w, h = (n // S for n in body.size)
+    frame = Image.new("RGBA", (w*S, (h+ears)*S))
+    frame.alpha_composite(body, (0, ears*S))
+    d = ImageDraw.Draw(frame)
+    ear_width = ears + 4
+    inset = ears + 2
+    for x in (inset, w-inset-ear_width):
+        plate(d, x-2, ears-2, ear_width+4, 4, 1, "#7195ae")
+        plate(d, x, 0, ear_width, ears+2, 1, "#709ab6")
+        plate(d, x+1, 1, ear_width-2, ears, 0, "#91bdd6")
+        plate(d, x+3, 2, ear_width-6, ears-1, 0, "#e0e2e3")
+        plate(d, x+4, 3, ear_width-8, ears-3, 0, "#ce8fac")
+    plate(d, 6, ears+1, w-12, 1, 0, "#c6d1d7")
+    bottom = ears+h
+    for side in (0, 1):
+        for dx, dy, width, height in ((1, 9, 3, 6), (3, 6, 4, 5), (6, 4, 5, 3)):
+            x = w-dx-width if side else dx
+            plate(d, x, bottom-dy, width, height, 1, "#779bb5")
+            plate(d, x+1, bottom-dy, width-2, 1, 0, "#b5cbd9")
+    center = w//2
+    plate(d, center-6, bottom-5, 12, 5, 1, "#c58ba7")
+    plate(d, center-3, bottom-4, 6, 2, 0, "#415466")
+    return frame
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     im,d=shell(500,304)
@@ -74,8 +101,7 @@ def main():
     grid(d,169,277,9,1)
     pack(im,13,228,53)
     plate(d,349,218,1,75,0,"#5f7689")
-    latches(d,500,304)
-    im.save(OUT/"inventory.png")
+    backpack_frame(im, 12).save(OUT/"inventory.png")
 
     im,d=shell(420,236)
     emblem(im,d,11,7,24,14)
@@ -92,7 +118,11 @@ def main():
         for y in (6,8,10): plate(d,x,y,1,1,0,"#88a1b5")
     emblem(im,d,12,3,20,12)
     grid(d,7,17,27,9)
-    im.save(OUT/"overlay.png")
+    backpack_frame(im, 8).save(OUT/"overlay.png")
+
+    im,d=shell(240,74)
+    pack(im,12,11,50)
+    backpack_frame(im, 8).save(OUT/"unequip.png")
 
     im=Image.new("RGBA",(32*S,96*S))
     d=ImageDraw.Draw(im)

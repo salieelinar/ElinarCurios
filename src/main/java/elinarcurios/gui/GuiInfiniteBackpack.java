@@ -53,6 +53,12 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     private static final RenderItemInfinity renderItemInfinity = new RenderItemInfinity();
     private final boolean fromWearing;
+    private static final int EAR_HEIGHT = 12;
+    private static final int CONFIRM_WIDTH = 240;
+    private static final int CONFIRM_HEIGHT = 82;
+    private boolean confirmingUnequip;
+    private BackpackButton keepWearing;
+    private BackpackButton confirmUnequip;
 
     // Extra configuration overlay (movement / perception), opened from the top bar.
     private static final int BTN_EXTRA_CONFIG = 200;
@@ -96,10 +102,10 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         super(new ContainerInfiniteBackpack(bagStack, inventoryPlayer));
         this.fromWearing = fromWearing;
         xSize = 500;
-        ySize = 304;
+        ySize = 304 + EAR_HEIGHT;
         // Shift the client container's display coordinates together; slot IDs and inventories stay in order.
         for (Object entry : inventorySlots.inventorySlots) {
-            ((Slot) entry).yDisplayPosition += 26;
+            ((Slot) entry).yDisplayPosition += 26 + EAR_HEIGHT;
         }
     }
 
@@ -120,22 +126,28 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         super.initGui();
         cancelValueEditor();
         buttonList.clear();
+        final int bodyTop = guiTop + EAR_HEIGHT;
+        final int dialogX = (width - CONFIRM_WIDTH) / 2;
+        final int dialogY = (height - CONFIRM_HEIGHT) / 2;
+        keepWearing = new BackpackButton(-1, dialogX + 62, dialogY + 48, 80, 16, ui("keep"), Style.ACTION);
+        confirmUnequip = new BackpackButton(-2, dialogX + 149, dialogY + 48, 79, 16, ui("confirm"), Style.TAB);
+        confirmUnequip.selected = true;
         buttonList.add(
             new BackpackButton(
                 0,
-                guiLeft + 65,
-                guiTop + 250,
-                72,
+                guiLeft + 10,
+                bodyTop + 286,
+                88,
                 16,
                 I18n.format(fromWearing ? "button.elinarcurios.unequip" : "button.elinarcurios.equip"),
-                Style.TAB));
+                Style.CLASP));
 
         final boolean[] flags = ItemInfiniteBackpack.getBuffFlags(getContainer().getBagStack());
         for (int i = 0; i < flags.length; i++) {
             BackpackButton toggle = new BackpackButton(
                 1 + i,
                 guiLeft + 443,
-                guiTop + 230 + i * 26,
+                bodyTop + 230 + i * 26,
                 46,
                 15,
                 stateLabel(flags[i]),
@@ -148,7 +160,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             BackpackButton tab = new BackpackButton(
                 100 + i,
                 guiLeft + 72 + i * 19,
-                guiTop + 26,
+                bodyTop + 26,
                 16,
                 13,
                 Integer.toString(i + 1),
@@ -167,7 +179,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             new BackpackButton(
                 BTN_EXTRA_CONFIG,
                 guiLeft + 425,
-                guiTop + 6,
+                bodyTop + 6,
                 64,
                 15,
                 I18n.format("button.elinarcurios.extra"),
@@ -384,10 +396,8 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     @Override
     protected void actionPerformed(final GuiButton button) {
         if (button.id == 0) {
-            ElinarCurios.networkWrapper.sendToServer(
-                new EquipUnequipBagPacket.Message(
-                    fromWearing ? EquipUnequipBagPacket.UNEQUIP : EquipUnequipBagPacket.EQUIP));
-            mc.displayGuiScreen(null);
+            if (fromWearing) confirmingUnequip = true;
+            else changeWearState(EquipUnequipBagPacket.EQUIP);
         } else if (button.id == BTN_EXTRA_CONFIG) {
             setExtraConfigOpen(true);
         } else if (button.id == BTN_EXTRA_DONE) {
@@ -404,6 +414,11 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         } else if (button.id >= 100 && button.id < 100 + ItemInfiniteBackpack.PAGE_COUNT) {
             ElinarCurios.networkWrapper.sendToServer(new SwitchPagePacket.Message((byte) (button.id - 100)));
         }
+    }
+
+    private void changeWearState(byte action) {
+        ElinarCurios.networkWrapper.sendToServer(new EquipUnequipBagPacket.Message(action));
+        mc.thePlayer.closeScreen();
     }
 
     /** Called when the server confirms a page switch: highlight the new active tab. */
@@ -425,14 +440,21 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     @Override
     protected void drawGuiContainerForegroundLayer(final int mouseX, final int mouseY) {
-        fontRendererObj.drawString(I18n.format("container.infiniteBackpack"), 40, 10, BackpackButton.INK);
-        fontRendererObj.drawString(ui("storage"), 10, 28, BackpackButton.MUTED);
-        fontRendererObj.drawString("27 × 9", 452, 28, BackpackButton.MUTED);
-        fontRendererObj.drawString(I18n.format("container.inventory"), 170, 209, BackpackButton.INK);
-        fontRendererObj.drawString(ui("equipment"), 65, 232, BackpackButton.INK);
+        fontRendererObj.drawString(I18n.format("container.infiniteBackpack"), 40, EAR_HEIGHT + 10, BackpackButton.INK);
+        fontRendererObj.drawString(ui("storage"), 10, EAR_HEIGHT + 28, BackpackButton.MUTED);
+        fontRendererObj.drawString("27 × 9", 452, EAR_HEIGHT + 28, BackpackButton.MUTED);
+        fontRendererObj.drawString(I18n.format("container.inventory"), 170, EAR_HEIGHT + 209, BackpackButton.INK);
+        fontRendererObj.drawString(ui(fromWearing ? "equipment" : "notWorn"), 65, EAR_HEIGHT + 232, BackpackButton.INK);
+        if (!fromWearing) {
+            fontRendererObj.drawString(ui("held"), 65, EAR_HEIGHT + 246, BackpackButton.MUTED);
+            fontRendererObj.drawString(ui("whenWorn"), 362, EAR_HEIGHT + 214, BackpackButton.MUTED);
+        }
         for (int i = 0; i < ItemInfiniteBackpack.BUFF_KEYS.length; i++) {
-            fontRendererObj
-                .drawString(I18n.format(ItemInfiniteBackpack.BUFF_LANG_KEYS[i]), 362, 233 + i * 26, BackpackButton.INK);
+            fontRendererObj.drawString(
+                I18n.format(ItemInfiniteBackpack.BUFF_LANG_KEYS[i]),
+                362,
+                EAR_HEIGHT + 233 + i * 26,
+                BackpackButton.INK);
         }
     }
 
@@ -457,10 +479,28 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             final int x = localPosition(mouseX, width);
             final int y = localPosition(mouseY, height);
             if (extraConfigOpen) drawExtraConfigScreen(x, y);
-            else drawInventoryScreen(x, y, partialTick);
+            else if (confirmingUnequip) {
+                drawInventoryScreen(-10000, -10000, partialTick);
+                drawUnequipConfirmation(x, y);
+            } else drawInventoryScreen(x, y, partialTick);
         } finally {
             GL11.glPopMatrix();
         }
+    }
+
+    private void drawUnequipConfirmation(int mouseX, int mouseY) {
+        int x = (width - CONFIRM_WIDTH) / 2;
+        int y = (height - CONFIRM_HEIGHT) / 2;
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        drawRect(guiLeft, guiTop + EAR_HEIGHT, guiLeft + xSize, guiTop + ySize, 0xB01E2A37);
+        BackpackButton.background(mc, BackpackButton.UNEQUIP, x, y, CONFIRM_WIDTH, CONFIRM_HEIGHT);
+        String question = ui("farewell");
+        fontRendererObj
+            .drawString(question, x + 145 - fontRendererObj.getStringWidth(question) / 2, y + 28, BackpackButton.INK);
+        keepWearing.drawButton(mc, mouseX, mouseY);
+        confirmUnequip.drawButton(mc, mouseX, mouseY);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
     }
 
     private void drawInventoryScreen(int mouseX, int mouseY, float partialTick) {
@@ -633,6 +673,13 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     @Override
     protected void keyTyped(final char typedChar, final int keyCode) {
+        if (confirmingUnequip) {
+            if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN
+                || keyCode == Keyboard.KEY_NUMPADENTER) {
+                confirmingUnequip = false;
+            }
+            return;
+        }
         if (extraConfigOpen) {
             if (valueEditor != null) {
                 if (keyCode == Keyboard.KEY_RETURN) {
@@ -795,6 +842,18 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     protected void mouseClicked(int p_73864_1_, int p_73864_2_, int p_73864_3_) {
         p_73864_1_ = localPosition(p_73864_1_, width);
         p_73864_2_ = localPosition(p_73864_2_, height);
+        if (confirmingUnequip) {
+            if (p_73864_3_ != 0) return;
+            if (keepWearing.mousePressed(mc, p_73864_1_, p_73864_2_)) {
+                keepWearing.func_146113_a(mc.getSoundHandler());
+                selectedButton = keepWearing;
+                confirmingUnequip = false;
+            } else if (confirmUnequip.mousePressed(mc, p_73864_1_, p_73864_2_)) {
+                confirmUnequip.func_146113_a(mc.getSoundHandler());
+                changeWearState(EquipUnequipBagPacket.UNEQUIP);
+            }
+            return;
+        }
         if (extraConfigOpen) {
             if (p_73864_3_ == 0) {
                 if (valueEditor != null) {
@@ -922,7 +981,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     protected void mouseClickMove(int p_146273_1_, int p_146273_2_, int p_146273_3_, long p_146273_4_) {
         p_146273_1_ = localPosition(p_146273_1_, width);
         p_146273_2_ = localPosition(p_146273_2_, height);
-        if (extraConfigOpen) return;
+        if (extraConfigOpen || confirmingUnequip) return;
         Slot slot = getSlotAtPosition(p_146273_1_, p_146273_2_);
         ItemStack itemstack = mc.thePlayer.inventory.getItemStack();
 
@@ -982,7 +1041,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     protected void mouseMovedOrUp(int p_146286_1_, int p_146286_2_, int p_146286_3_) {
         p_146286_1_ = localPosition(p_146286_1_, width);
         p_146286_2_ = localPosition(p_146286_2_, height);
-        if (extraConfigOpen) {
+        if (extraConfigOpen || confirmingUnequip) {
             if (selectedButton != null && p_146286_3_ == 0) {
                 selectedButton.mouseReleased(p_146286_1_, p_146286_2_);
                 selectedButton = null;

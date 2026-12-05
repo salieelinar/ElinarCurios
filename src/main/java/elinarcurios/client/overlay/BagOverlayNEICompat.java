@@ -35,11 +35,7 @@ public final class BagOverlayNEICompat {
         public boolean hideItemPanelSlot(final GuiContainer gui, final int x, final int y, final int width,
             final int height) {
             if (!BagOverlayState.isOpen()) return false;
-            final int panelX = BagOverlayState.getX();
-            final int panelY = BagOverlayState.getY();
-            return x < panelX + BagOverlayState.WIDTH && x + width > panelX
-                && y < panelY + BagOverlayState.HEIGHT
-                && y + height > panelY;
+            return BagOverlayState.overlaps(x, y, width, height);
         }
     }
 }

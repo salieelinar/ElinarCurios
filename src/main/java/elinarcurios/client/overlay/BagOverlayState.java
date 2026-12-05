@@ -22,6 +22,7 @@ import elinarcurios.network.BagOverlayClickPacket;
 import elinarcurios.network.BagOverlayPagePacket;
 import elinarcurios.network.BagOverlayRequestPacket;
 import elinarcurios.network.BagOverlaySyncPacket;
+import elinarcurios.util.BagUtils;
 
 /**
  * Client-side state of the floating Infinite Backpack overlay.
@@ -36,13 +37,13 @@ import elinarcurios.network.BagOverlaySyncPacket;
 public final class BagOverlayState {
 
     public static final int WIDTH = 500;
-    public static final int HEIGHT = 186;
+    static final int EAR_HEIGHT = 8;
+    public static final int HEIGHT = 186 + EAR_HEIGHT;
     public static final int SLOTS = ItemInfiniteBackpack.STORAGE_SLOTS;
     /** How many pixels of the panel must stay on screen so it can always be grabbed back. */
     private static final int MIN_VISIBLE = 32;
 
     private static boolean open;
-    private static int from = -1;
     private static int page;
     private static final ItemStack[] stacks = new ItemStack[SLOTS];
     private static boolean[] buffs = new boolean[ItemInfiniteBackpack.BUFF_KEYS.length];
@@ -61,12 +62,11 @@ public final class BagOverlayState {
 
     // ------------------------------------------------------------------ lifecycle
 
-    /** Opens (or refreshes) the overlay for the given source. */
-    public static void requestOpen(final int source) {
+    /** Opens (or refreshes) the overlay for the worn backpack. */
+    public static void requestOpen() {
         final Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null) return;
+        if (mc.thePlayer == null || !BagUtils.clientIsWearingInfiniteBackpack(mc.thePlayer)) return;
         open = true;
-        from = source;
         Arrays.fill(stacks, null);
         if (x == Integer.MIN_VALUE) {
             final GuiScreen screen = mc.currentScreen;
@@ -75,7 +75,8 @@ public final class BagOverlayState {
                 y = Math.max(0, (screen.height - HEIGHT) / 2 - 12);
             }
         }
-        ElinarCurios.networkWrapper.sendToServer(new BagOverlayRequestPacket.Message((byte) source));
+        ElinarCurios.networkWrapper
+            .sendToServer(new BagOverlayRequestPacket.Message(BagOverlayRequestPacket.FROM_WEARING));
     }
 
     public static void close() {
@@ -85,10 +86,6 @@ public final class BagOverlayState {
 
     public static boolean isOpen() {
         return open;
-    }
-
-    public static int getFrom() {
-        return from;
     }
 
     public static int getPage() {
@@ -111,6 +108,19 @@ public final class BagOverlayState {
 
     public static int getY() {
         return y;
+    }
+
+    /** The transparent space between the ears belongs to the underlying GUI. */
+    public static boolean overlaps(int left, int top, int width, int height) {
+        int dx = left - x;
+        int dy = top - y;
+        if (dx >= WIDTH || dx + width <= 0 || dy >= HEIGHT || dy + height <= 0) return false;
+        if (dy + height > EAR_HEIGHT) return true;
+        int inset = EAR_HEIGHT + 2;
+        int earWidth = EAR_HEIGHT + 4;
+        int lip = dy + height > EAR_HEIGHT - 2 ? 2 : 0;
+        return (dx < inset + earWidth + lip && dx + width > inset - lip)
+            || (dx < WIDTH - inset + lip && dx + width > WIDTH - inset - earWidth - lip);
     }
 
     public static boolean isDragging() {
@@ -206,7 +216,7 @@ public final class BagOverlayState {
     public static void clickSlot(final int slot, final int button, final boolean shift) {
         final Minecraft mc = Minecraft.getMinecraft();
         final EntityPlayer player = mc.thePlayer;
-        if (player == null || slot < 0 || slot >= SLOTS) return;
+        if (!open || player == null || slot < 0 || slot >= SLOTS) return;
         final ItemStack carried = player.inventory.getItemStack();
         final ItemStack before = carried == null ? null : carried.copy();
         final int beforeSize = carried == null ? 0 : carried.stackSize;
@@ -219,22 +229,31 @@ public final class BagOverlayState {
         }
 
         final int tx = nextTxId++;
-        ElinarCurios.networkWrapper
-            .sendToServer(new BagOverlayClickPacket.Message(from, slot, button, shift ? 1 : 0, before, beforeSize, tx));
+        ElinarCurios.networkWrapper.sendToServer(
+            new BagOverlayClickPacket.Message(
+                BagOverlayRequestPacket.FROM_WEARING,
+                slot,
+                button,
+                shift ? 1 : 0,
+                before,
+                beforeSize,
+                tx));
     }
 
     /** Requests a page switch; the server confirms with a full snapshot. */
     public static void switchPage(final int newPage) {
-        if (from < 0 || newPage < 0 || newPage >= ItemInfiniteBackpack.PAGE_COUNT) return;
+        if (!open || newPage < 0 || newPage >= ItemInfiniteBackpack.PAGE_COUNT) return;
         page = newPage;
         Arrays.fill(stacks, null);
-        ElinarCurios.networkWrapper.sendToServer(new BagOverlayPagePacket.Message(from, newPage));
+        ElinarCurios.networkWrapper
+            .sendToServer(new BagOverlayPagePacket.Message(BagOverlayRequestPacket.FROM_WEARING, newPage));
     }
 
     public static void toggleBuff(final int buffId) {
-        if (from < 0 || buffId < 0 || buffId >= ItemInfiniteBackpack.BUFF_KEYS.length) return;
+        if (!open || buffId < 0 || buffId >= ItemInfiniteBackpack.BUFF_KEYS.length) return;
         buffs[buffId] = !buffs[buffId];
-        ElinarCurios.networkWrapper.sendToServer(new BagOverlayBuffPacket.Message(from, buffId));
+        ElinarCurios.networkWrapper
+            .sendToServer(new BagOverlayBuffPacket.Message(BagOverlayRequestPacket.FROM_WEARING, buffId));
     }
 
     // ------------------------------------------------------------------ helpers

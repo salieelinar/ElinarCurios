@@ -73,7 +73,7 @@ public class KeyInputHandler {
 
         if (player == null || player.isDead) return;
         if (openBagPressed) openBackpackGui(mc, player);
-        if (openOverlayPressed) toggleBackpackOverlay(mc, player);
+        if (openOverlayPressed) toggleBackpackOverlay(mc);
     }
 
     /**
@@ -97,7 +97,7 @@ public class KeyInputHandler {
      * 「打开无尽背包悬窗」: toggles the floating panel above the current GUI. Without a GUI there
      * is nothing to float above (the panel only exists while a GUI is open), so it does nothing.
      */
-    private static void toggleBackpackOverlay(final Minecraft mc, final EntityPlayer player) {
+    private static void toggleBackpackOverlay(final Minecraft mc) {
         if (mc.currentScreen == null) return;
         // The combined backpack GUI already shows the storage, a floating copy would duplicate it.
         if (mc.currentScreen instanceof GuiInfiniteBackpack) return;
@@ -105,16 +105,7 @@ public class KeyInputHandler {
             BagOverlayState.close();
             return;
         }
-        final int source = bagSource(player);
-        if (source >= 0) BagOverlayState.requestOpen(source);
-    }
-
-    /** 0 = worn, 1 = held, -1 = not available. */
-    private static int bagSource(final EntityPlayer player) {
-        if (BagUtils.clientIsWearingInfiniteBackpack(player)) return 0;
-        final ItemStack held = player.getHeldItem();
-        if (held != null && held.getItem() instanceof ItemInfiniteBackpack) return 1;
-        return -1;
+        BagOverlayState.requestOpen();
     }
 
     private static boolean isKeyDown(final KeyBinding binding) {

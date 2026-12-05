@@ -1,11 +1,13 @@
 package elinarcurios.network;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import elinarcurios.inventory.ContainerInfiniteBackpack;
 import elinarcurios.util.BagUtils;
 import io.netty.buffer.ByteBuf;
 
@@ -19,14 +21,16 @@ public class EquipUnequipBagPacket implements IMessageHandler<EquipUnequipBagPac
     public IMessage onMessage(final Message message, final MessageContext ctx) {
         if (ctx.side.isServer()) {
             final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
-            if (player == null || player.isDead) return null;
+            if (player == null || player.isDead || !(player.openContainer instanceof ContainerInfiniteBackpack))
+                return null;
+            final ItemStack openBag = ((ContainerInfiniteBackpack) player.openContainer).getBagStack();
 
-            if (message.action == EQUIP) {
+            if (message.action == EQUIP && openBag == player.getHeldItem()) {
                 if (!BagUtils.equip(player)) {
                     player.addChatComponentMessage(
                         new ChatComponentTranslation("elinarcurios:messages.already.equipped"));
                 }
-            } else if (message.action == UNEQUIP) {
+            } else if (message.action == UNEQUIP && openBag == BagUtils.getWornInfiniteBackpack(player)) {
                 BagUtils.unequip(player);
             }
         }

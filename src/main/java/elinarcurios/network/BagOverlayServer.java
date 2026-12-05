@@ -15,13 +15,13 @@ import elinarcurios.util.BagUtils;
  *
  * <p>
  * Stateless by design: the overlay never holds an open container window, so every request builds a
- * throw-away {@link ContainerInfiniteBackpack} around the authoritative bag stack (worn property or
- * held item), replays the requested operation on it, and answers with the changed slots. The
+ * throw-away {@link ContainerInfiniteBackpack} around the authoritative worn bag stack, replays the requested operation
+ * on it, and answers with the changed slots. The
  * temporary container is dropped immediately, so there is nothing to leak when the client closes
  * the overlay, dies or changes dimension.
  *
  * <p>
- * Trust boundary: the client only names a source (worn/held), a slot index and the carried item it
+ * Trust boundary: the client only names a source, a slot index and the carried item it
  * believes it has. The server re-locates the bag, re-checks the carried item, and ignores slots
  * outside the 243 storage slots, so a modified client cannot reach the player inventory or another
  * container through this channel.
@@ -162,14 +162,7 @@ public final class BagOverlayServer {
 
     /** Resolves the authoritative bag stack for the requested source. */
     private static ItemStack locate(final EntityPlayerMP player, final int from) {
-        if (from == BagOverlayRequestPacket.FROM_WEARING) {
-            return BagUtils.getWornInfiniteBackpack(player);
-        }
-        if (from == BagOverlayRequestPacket.FROM_HOLDING) {
-            final ItemStack held = player.getHeldItem();
-            return ItemInfiniteBackpack.isInfiniteBackpack(held) ? held : null;
-        }
-        return null;
+        return from == BagOverlayRequestPacket.FROM_WEARING ? BagUtils.getWornInfiniteBackpack(player) : null;
     }
 
     /** Carried-item comparison that keeps int-sized stack counts (ItemStack.writeToNBT stores a byte). */

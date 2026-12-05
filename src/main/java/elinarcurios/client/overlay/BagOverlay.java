@@ -16,12 +16,12 @@ import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import elinarcurios.ElinarCurios;
 import elinarcurios.client.RenderItemInfinity;
 import elinarcurios.gui.BackpackButton;
 import elinarcurios.gui.BackpackButton.Style;
+import elinarcurios.gui.GuiInfiniteBackpack;
 import elinarcurios.item.ItemInfiniteBackpack;
-import elinarcurios.network.EquipUnequipBagPacket;
+import elinarcurios.util.BagUtils;
 
 /**
  * Drawing and input of the floating Infinite Backpack overlay.
@@ -41,14 +41,13 @@ public final class BagOverlay {
     private static final int ROWS = 9;
     private static final int SLOT_SIZE = 18;
     private static final int GRID_X = 8;
-    private static final int GRID_Y = 18;
-    private static final int BUTTON_Y = 3;
+    private static final int GRID_Y = BagOverlayState.EAR_HEIGHT + 18;
+    private static final int BUTTON_Y = BagOverlayState.EAR_HEIGHT + 3;
     private static final int PAGE_TAB_WIDTH = 13;
     private static final int PAGE_TAB_STEP = 15;
     private static final int BUFF_WIDTH = 44;
     private static final int BUTTON_HEIGHT = 13;
-    private static final int EQUIP_WIDTH = 52;
-    private static final int EQUIP_MARGIN = 56;
+    private static final int RIGHT_MARGIN = 5;
     private static final int BUFF_STEP = 47;
 
     private BagOverlay() {}
@@ -128,7 +127,6 @@ public final class BagOverlay {
         drawTitle(mc, x, y);
         drawPageTabs(mc, x, y, mouseX, mouseY);
         drawBuffButtons(mc, x, y, width, mouseX, mouseY);
-        drawEquipButton(mc, x, y, width, mouseX, mouseY);
         drawStorage(mc, x, y, mouseX, mouseY);
         drawCarriedItem(mc, mouseX, mouseY);
         drawHoveredTooltip(mc, screen, x, y, mouseX, mouseY);
@@ -143,7 +141,8 @@ public final class BagOverlay {
     }
 
     private static void drawTitle(final Minecraft mc, final int x, final int y) {
-        mc.fontRenderer.drawString(I18n.format("container.infiniteBackpack"), x + 36, y + 5, BackpackButton.INK);
+        mc.fontRenderer
+            .drawString(I18n.format("container.infiniteBackpack"), x + 36, y + BUTTON_Y + 2, BackpackButton.INK);
     }
 
     private static void drawPageTabs(final Minecraft mc, final int x, final int y, final int mouseX, final int mouseY) {
@@ -168,7 +167,7 @@ public final class BagOverlay {
         final int mouseY) {
         final int count = ItemInfiniteBackpack.BUFF_KEYS.length;
         for (int i = 0; i < count; i++) {
-            final int buttonX = x + width - EQUIP_MARGIN - (count - i) * BUFF_STEP;
+            final int buttonX = x + width - RIGHT_MARGIN - (count - i) * BUFF_STEP;
             final int buttonY = y + BUTTON_Y;
             final boolean enabled = BagOverlayState.isBuffEnabled(i);
             BackpackButton.draw(
@@ -182,24 +181,6 @@ public final class BagOverlay {
                 enabled,
                 hovered(mouseX, mouseY, buttonX, buttonY, BUFF_WIDTH, BUTTON_HEIGHT));
         }
-    }
-
-    private static void drawEquipButton(final Minecraft mc, final int x, final int y, final int width, final int mouseX,
-        final int mouseY) {
-        final int buttonX = x + width - EQUIP_MARGIN;
-        final int buttonY = y + BUTTON_Y;
-        final String label = I18n
-            .format(BagOverlayState.getFrom() == 0 ? "button.elinarcurios.unequip" : "button.elinarcurios.equip");
-        BackpackButton.draw(
-            mc,
-            buttonX,
-            buttonY,
-            EQUIP_WIDTH,
-            BUTTON_HEIGHT,
-            label,
-            Style.ACTION,
-            false,
-            hovered(mouseX, mouseY, buttonX, buttonY, EQUIP_WIDTH, BUTTON_HEIGHT));
     }
 
     private static void drawStorage(final Minecraft mc, final int x, final int y, final int mouseX, final int mouseY) {
@@ -325,9 +306,7 @@ public final class BagOverlay {
         if (!BagOverlayState.isOpen()) return false;
         final int x = BagOverlayState.getX();
         final int y = BagOverlayState.getY();
-        final boolean inside = mouseX >= x && mouseX < x + BagOverlayState.WIDTH
-            && mouseY >= y
-            && mouseY < y + BagOverlayState.HEIGHT;
+        final boolean inside = BagOverlayState.overlaps(mouseX, mouseY, 1, 1);
         if (BagOverlayState.isDragging()) {
             // Only a real button release ends the drag. Pure mouse-move events come through the
             // same handler with button == -1 and `pressed == false`; ending the drag on those
@@ -352,24 +331,11 @@ public final class BagOverlay {
         }
         final int buffCount = ItemInfiniteBackpack.BUFF_KEYS.length;
         for (int i = 0; i < buffCount; i++) {
-            final int buttonX = x + BagOverlayState.WIDTH - EQUIP_MARGIN - (buffCount - i) * BUFF_STEP;
+            final int buttonX = x + BagOverlayState.WIDTH - RIGHT_MARGIN - (buffCount - i) * BUFF_STEP;
             if (hovered(mouseX, mouseY, buttonX, y + BUTTON_Y, BUFF_WIDTH, BUTTON_HEIGHT)) {
                 BagOverlayState.toggleBuff(i);
                 return true;
             }
-        }
-        if (hovered(
-            mouseX,
-            mouseY,
-            x + BagOverlayState.WIDTH - EQUIP_MARGIN,
-            y + BUTTON_Y,
-            EQUIP_WIDTH,
-            BUTTON_HEIGHT)) {
-            final int action = BagOverlayState.getFrom() == 0 ? EquipUnequipBagPacket.UNEQUIP
-                : EquipUnequipBagPacket.EQUIP;
-            ElinarCurios.networkWrapper.sendToServer(new EquipUnequipBagPacket.Message((byte) action));
-            BagOverlayState.close();
-            return true;
         }
         final int slot = slotAt(x, y, mouseX, mouseY);
         if (slot >= 0) {
@@ -396,7 +362,10 @@ public final class BagOverlay {
     /** Per-tick housekeeping: the overlay only lives while a GUI is open in a running world. */
     public static void tick(final Minecraft mc) {
         if (!BagOverlayState.isOpen()) return;
-        if (mc.currentScreen == null || mc.thePlayer == null) {
+        if (mc.currentScreen == null || mc.currentScreen instanceof GuiInfiniteBackpack
+            || mc.thePlayer == null
+            || mc.thePlayer.isDead
+            || !BagUtils.clientIsWearingInfiniteBackpack(mc.thePlayer)) {
             BagOverlayState.close();
             return;
         }

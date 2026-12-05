@@ -22,7 +22,8 @@ public final class BackpackButton extends GuiButton {
         ACTION,
         STEP,
         SWITCH,
-        CATEGORY
+        CATEGORY,
+        CLASP
     }
 
     public static final int INK = 0xE7EDF0;
@@ -30,6 +31,7 @@ public final class BackpackButton extends GuiButton {
     public static final int SLOT_HOVER = 0x459CBBD2;
     private static final int ACTIVE_TEXT = 0xFFF8FB;
     public static final ResourceLocation INVENTORY = skin("inventory");
+    public static final ResourceLocation UNEQUIP = skin("unequip");
     public static final ResourceLocation SETTINGS = skin("settings");
     public static final ResourceLocation OVERLAY = skin("overlay");
     private static final ResourceLocation BUTTONS = skin("buttons");
@@ -93,6 +95,14 @@ public final class BackpackButton extends GuiButton {
             t.draw();
         }
         int middle = x + w / 2;
+        if (style == Style.CLASP) {
+            int left = x + 5;
+            int top = y + (h - 6) / 2;
+            Gui.drawRect(left, top, left + 8, top + 6, 0xFFB6CDDB);
+            Gui.drawRect(left + 1, top + 1, left + 7, top + 5, 0xFF425A70);
+            Gui.drawRect(left + 3, top + 2, left + 4, top + 6, 0xFFB6CDDB);
+            middle += 6;
+        }
         if (style == Style.SWITCH) {
             int k = active ? x + w - 12 : x + 3;
             Gui.drawRect(k, y + 3, k + 9, y + h - 3, 0xFF5F7486);

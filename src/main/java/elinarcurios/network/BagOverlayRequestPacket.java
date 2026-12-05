@@ -18,8 +18,6 @@ public class BagOverlayRequestPacket implements IMessageHandler<BagOverlayReques
 
     /** Worn backpack (BagProperty.wearable). */
     public static final byte FROM_WEARING = 0;
-    /** Backpack currently held in the main hand. */
-    public static final byte FROM_HOLDING = 1;
 
     @Override
     public IMessage onMessage(final Message message, final MessageContext ctx) {
