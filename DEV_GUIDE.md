@@ -83,7 +83,7 @@ src/main/java/elinarcurios/
 │   ├── KeyBindings.java          # 快捷键定义(默认 B)
 │   ├── KeyInputHandler.java      # 快捷键 → OpenBagPacket
 │   ├── BackRenderHandler.java    # ★背部渲染(RenderPlayerEvent,自绘)
-│   ├── model/ModelBackpack.java  # 背上 3D 模型(128×64 UV,随身体旋转)
+│   ├── model/ModelBackpack.java  # 背上 3D 模型(64×64 外壳贴图,随身体旋转)
 │   └── RenderItemInfinity.java   # K/M/B 大数量渲染(移植自 Avaritiaddons)
 ├── player/
 │   ├── BagProperty.java          # 背上背包的存储(玩家扩展属性,存档持久化)
@@ -117,7 +117,7 @@ src/main/resources/
 │   ├── textures/gui/infiniteBackpack.png   # GUI 背景(复制自 Avaritiaddons,MPL)
 │   ├── textures/items/infiniteBackpack.png # 物品图标(16×16 程序生成)
 │   ├── textures/blocks/peaceTotem.png      # 图腾贴图(16×16 程序生成,十字渲染用)
-│   └── textures/models/dragonBackpack.png  # 背部 Dragon 皮肤(复制自 AB2,LGPL)
+│   └── textures/models/spacetimeBackpack*.png  # 外壳贴图与观察窗动画图集
 ```
 
 根目录:`build.gradle`(GTNHGradle 约定插件)、`gradle.properties`(modId/modGroup 等)、`dependencies.gradle`(空)、`repositories.gradle`(空)、`settings.gradle`(gtnhsettingsconvention 2.0.29)、`LICENSES/`(LGPL-3.0 / MPL-2.0 / MIT 许可证全文与 NOTICE)。
@@ -222,7 +222,7 @@ $env:GRADLE_USER_HOME = "D:\Agent\.gradle-home"
 | buff 开关按钮文案 | `lang/*.lang` 的 `button.elinarcurios.buff.nv` | 按钮布局在 `GuiInfiniteBackpack.initGui`(BUFF_KEYS 决定按钮数量) |
 | 穿上/脱下按钮位置 | `GuiInfiniteBackpack.initGui`(0 号按钮坐标) | 当前右上角 (xSize-56, 3) 52×13 |
 | 物品图标 | `textures/items/infiniteBackpack.png`(16×16) | 程序生成的,可替换 |
-| 背部外观 | `textures/models/dragonBackpack.png` + `model/ModelBackpack.java` | UV 布局与 AB 模型一致 |
+| 背部外观 | `textures/models/spacetimeBackpack*.png` + `model/ModelBackpack.java` | 外壳模型搭配独立观察窗，客户端每 2 tick 切一帧 |
 | 背包中文名/提示 | `lang/zh_CN.lang` | 键见 §5.1 |
 | 死亡掉落行为 | `player/PlayerEventHandler.onPlayerDeath` | 当前:掉落+清除属性 |
 | 禁入维度 | 目前没做(AdventureBackpack 禁了维度 55;如需可加) | — |
