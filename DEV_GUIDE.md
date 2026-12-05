@@ -154,7 +154,7 @@ $env:JAVA_HOME = "F:\AI\toolchain\java\jdk25\jdk-25.0.4+7"
 - 产物:`build\libs\ElinarCurios-v<版本>.jar`(reobf,可玩版);
 - 复制到 `dist\` 即为交付物;
 - 显示名带空格时（如 `v1.0.0 c7`）：构建前加 `$env:VERSION = "v1.0.0 c7"`，tag 仍用无空格的 `v1.0.0c7`。
-- dev 分支构建：commit 后 `$env:VERSION = "v1.0.1-dev-$((git rev-parse --short=12 HEAD))"`，产物形如 `ElinarCurios-v1.0.1-dev-fd3ecfb944ed.jar`；
+- dev 分支构建：commit 后 `$env:VERSION = "v1.0.2-dev-$((git rev-parse --short=12 HEAD))"`，产物形如 `ElinarCurios-v1.0.2-dev-fd3ecfb944ed.jar`；
 - 统一发到固定 dev 页（tag `dev-build`，Pre-release，不抢正式版 Latest）：
   `Copy-Item "dist\ElinarCurios-v1.0.1-dev-<sha12>.jar" "dist\ElinarCurios-dev-build.jar" -Force`
   `gh release upload dev-build "dist\ElinarCurios-dev-build.jar" --clobber`

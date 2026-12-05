@@ -66,6 +66,7 @@ elinarcurios.config.buffMineLight=Miner's Light
 elinarcurios.config.buffWellFed=Well Fed
 elinarcurios.config.buffVampiricAura=Vampiric Aura
 elinarcurios.config.buffSoulCross=Soul Cross
+elinarcurios.config.itemMagnetRadius=Item attraction radius (1-64 blocks)
 elinarcurios.config.on=ON
 elinarcurios.config.off=OFF
 tile.peaceTotem.name=Peace Totem

@@ -81,7 +81,7 @@ public final class BackpackBuffHandler {
         if (player.ticksExisted % REFRESH_TICKS != 0) return;
 
         for (int id = BagSettings.BUFF_RESISTANCE; id < BagSettings.COUNT; id++) {
-            if (id == BagSettings.MINE_LIGHT) continue;
+            if (!BagSettings.isBuffSetting(id)) continue;
             update(player, bag, id);
         }
     }
@@ -324,7 +324,7 @@ public final class BackpackBuffHandler {
     /** Used by {@link elinarcurios.util.StatusCleanse} so its "bad effect" flag cannot eat a buff. */
     public static boolean isManagedPotion(final int potionId) {
         for (int id = BagSettings.BUFF_RESISTANCE; id < BagSettings.COUNT; id++) {
-            if (id == BagSettings.MINE_LIGHT) continue;
+            if (!BagSettings.isBuffSetting(id)) continue;
             final Potion potion = potionFor(id);
             if (potion != null && potion.id == potionId) return true;
         }

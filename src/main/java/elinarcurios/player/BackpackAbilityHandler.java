@@ -2,6 +2,7 @@ package elinarcurios.player;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -10,6 +11,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -43,6 +45,7 @@ public final class BackpackAbilityHandler {
     private static final String WALK_SPEED_NAME = "elinarcurios.bag.walkSpeed";
     private static final float HILL_STEP_HEIGHT = 1.0F;
     private static final float DEFAULT_STEP_HEIGHT = 0.5F;
+    private static final int MAGNET_INTERVAL = 4;
 
     private final Set<UUID> flightGranted = new HashSet<UUID>();
     private final Map<UUID, Float> savedStepHeight = new HashMap<UUID, Float>();
@@ -70,6 +73,34 @@ public final class BackpackAbilityHandler {
         applyFlight(player, bag);
         applyWalkSpeed(player, bag);
         applyStepHeight(player, bag);
+        if (!player.worldObj.isRemote && player.ticksExisted % MAGNET_INTERVAL == 0) attractItems(player, bag);
+    }
+
+    private void attractItems(final EntityPlayer player, final ItemStack bag) {
+        final int id = BagSettings.ITEM_MAGNET_RADIUS;
+        final int radius = (int) BagSettings.clamp(id, BagSettings.getFloat(bag, id));
+        if (radius == 0) return;
+
+        @SuppressWarnings("unchecked")
+        final List<EntityItem> items = player.worldObj
+            .getEntitiesWithinAABB(EntityItem.class, player.boundingBox.expand(radius, radius, radius));
+        for (final EntityItem item : items) {
+            if (item.isDead || item.delayBeforeCanPickup > 0 || item.getDistanceSqToEntity(player) > radius * radius)
+                continue;
+            final String owner = item.func_145798_i();
+            if (owner != null && item.lifespan - item.age > 200 && !owner.equals(player.getCommandSenderName()))
+                continue;
+
+            final double dx = player.posX - item.posX;
+            final double dy = player.posY + 0.5D - item.posY;
+            final double dz = player.posZ - item.posZ;
+            // Reach the player over the next few ticks and let normal collision handle pickup.
+            final double scale = 1D / Math.max(MAGNET_INTERVAL, Math.sqrt(dx * dx + dy * dy + dz * dz));
+            item.motionX = dx * scale;
+            item.motionY = dy * scale;
+            item.motionZ = dz * scale;
+            item.velocityChanged = true;
+        }
     }
 
     private void applyFlight(final EntityPlayer player, final ItemStack bag) {

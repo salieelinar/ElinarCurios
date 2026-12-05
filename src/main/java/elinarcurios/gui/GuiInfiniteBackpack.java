@@ -598,6 +598,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     }
 
     private String valueLabel(final int id, final float value) {
+        if (id == BagSettings.ITEM_MAGNET_RADIUS && value == 0F) return stateLabel(false);
         if (BagSettings.pageOf(id) == 1) return String.format(java.util.Locale.ROOT, "%.1f", value);
         return Integer.toString(Math.round(value));
     }
