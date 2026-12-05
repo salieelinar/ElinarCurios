@@ -277,3 +277,7 @@ elinarcurios.clear.blocked=无尽背包已保护该玩家的物品栏，/clear �
 
 # ---- 混沌之源（2026-11-29：9 个原版龙蛋压缩而成，全部源质各 256，只在 LES 提炼） ----
 item.chaosOrigin.name=混沌之源
+item.elinarcurios.cat_suit_helmet.name=蓝莓猫猫战斗服头盔
+item.elinarcurios.cat_suit_chestplate.name=蓝莓猫猫战斗服胸甲
+item.elinarcurios.cat_suit_leggings.name=蓝莓猫猫战斗服护腿
+item.elinarcurios.cat_suit_boots.name=蓝莓猫猫战斗服长靴

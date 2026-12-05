@@ -1,4 +1,8 @@
 item.infiniteBackpack.name=Infinite Backpack
+item.elinarcurios.cat_suit_helmet.name=Pastel Cat Suit Helmet
+item.elinarcurios.cat_suit_chestplate.name=Pastel Cat Suit Jacket
+item.elinarcurios.cat_suit_leggings.name=Pastel Cat Suit Leggings
+item.elinarcurios.cat_suit_boots.name=Pastel Cat Suit Boots
 item.virtualGoggles.name=Virtual Goggles
 container.infiniteBackpack=Infinite Backpack
 itemGroup.elinarcurios=Elinar Curios

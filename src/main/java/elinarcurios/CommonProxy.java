@@ -21,6 +21,7 @@ import elinarcurios.block.BlockVoidChest;
 import elinarcurios.compat.StructureLibCompat;
 import elinarcurios.compat.ThaumcraftCompat;
 import elinarcurios.core.GuiHandler;
+import elinarcurios.item.ItemCatSuitArmor;
 import elinarcurios.item.ItemChaosOrigin;
 import elinarcurios.item.ItemElinarFresnelLens;
 import elinarcurios.item.ItemElinarReactorCore;
@@ -81,6 +82,7 @@ public class CommonProxy {
         final ItemInfiniteBackpack item = new ItemInfiniteBackpack();
         ItemInfiniteBackpack.instance = item;
         GameRegistry.registerItem(item, "InfiniteBackpack");
+        ItemCatSuitArmor.register();
 
         // Thaumcraft soft-integration: rod/cap + wand item (both sides, see §5.13).
         // The guard MUST be at the call site, not inside ThaumcraftCompat: its class

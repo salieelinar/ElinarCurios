@@ -101,29 +101,33 @@ def cross(a, b):
 def harness(mesh, armored):
     # Each ring is shared by the two adjacent ribbon sections, including the
     # turns over the shoulder and around the ribs to the lower shell anchor.
-    shoulder = 5.64 if armored else 3.22
+    strap_x = 3.05 if armored else 2.98
     ytop = -1.40 if armored else -.36
-    chest = -3.48 if armored else -2.32
+    chest = -3.36 if armored else -2.36
     side = 5.25 if armored else 4.23
+    flare = .44 if armored else .28
     path = [
         ((2.65, 3.05, 4.44), (0,0,1)), ((3.18, 1.48, 4.62), (0,0,1)),
-        ((shoulder-.48, .87, 5.34 if armored else 3.90), (0,-.25,1)), ((shoulder, .20, 4.94 if armored else 3.23), (.25,-.55,1)),
-        ((shoulder, ytop+.22, 3.30 if armored else 2.55), (0,-1,.35)), ((shoulder, ytop, 1.40), (0,-1,0)),
-        ((shoulder, ytop, -1.55), (0,-1,0)), ((shoulder-.20, ytop+.23, chest+.46), (0,-1,-.6)),
-        ((shoulder-.19, .53, chest), (.4,-.25,-1)), ((4.56 if armored else 3.20, 1.66, chest), (0,0,-1)),
-        ((3.12, 3.6, chest), (0,0,-1)),
-        ((2.91, 6.2, chest), (0,0,-1)), ((3.22, 8.12, chest), (0,0,-1)),
-        ((side-.22, 9.15, chest+.25), (.6,0,-1)), ((side, 9.45, chest+1.02), (1,0,-.3)),
+        ((strap_x, .87, 5.34), (0,-.25,1)), ((strap_x, .20, 4.94), (0,-.55,1)),
+        ((strap_x, ytop+.22, 3.30), (0,-1,.35)), ((strap_x, ytop, 1.40), (0,-1,0)),
+        ((strap_x, ytop, -1.55), (0,-1,0)), ((strap_x, ytop+.23, chest+.46), (0,-1,-.6)),
+        ((strap_x, .53, chest), (0,0,-1)), ((strap_x, 1.66, chest), (0,0,-1)),
+        ((strap_x, 4.80, chest), (0,0,-1)),
+        ((strap_x + .52 * flare, 7.35, chest-.06), (0,0,-1)),
+        ((strap_x + .89 * flare, 8.65, chest-.11), (0,0,-1)),
+        # Keep the flare limited to the ends and ease the bend towards the lower anchor.
+        ((strap_x + flare, 9.18, chest+.16), (0,.1,-1)),
+        ((strap_x + flare, 9.42, chest+.92), (0,.3,-1)),
+        ((side-.18, 9.54, -.37 if armored else .02), (1,0,-.3)),
         ((side, 9.64, 1.52), (1,0,0)), ((side-.18, 9.83, 2.65), (1,0,.4)),
         ((3.40, 10.22, 3.85), (.6,0,1)),
     ]
     if not armored:
-        # The bare straps rise almost parallel, as in the standalone reference.
-        # The armored route above clears the back and sides of a helmet.
+        # Use a lower rise between the pack and shoulder on an unarmored player.
         path[:6] = [
             ((2.53,2.84,4.24),(0,0,1)), ((2.58,1.49,3.95),(0,-.32,1)),
             ((2.70,.43,3.26),(0,-.58,1)), ((2.85,-.18,2.55),(0,-.88,.6)),
-            ((3.04,ytop,2.05),(0,-1,.2)), ((3.22,ytop,1.40),(0,-1,0)),
+            ((strap_x,ytop,2.05),(0,-1,.2)), ((strap_x,ytop,1.40),(0,-1,0)),
         ]
     for sign in (1,-1):
         previous = None
