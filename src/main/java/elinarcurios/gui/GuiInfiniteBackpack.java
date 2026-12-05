@@ -495,7 +495,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 int j1 = slot.xDisplayPosition;
                 k1 = slot.yDisplayPosition;
                 GL11.glColorMask(true, true, true, false);
-                drawGradientRect(j1, k1, j1 + 16, k1 + 16, -2130706433, -2130706433);
+                drawGradientRect(j1, k1, j1 + 16, k1 + 16, BackpackButton.SLOT_HOVER, BackpackButton.SLOT_HOVER);
                 GL11.glColorMask(true, true, true, true);
                 GL11.glEnable(GL11.GL_LIGHTING);
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -584,12 +584,12 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         for (int id = 0; id < BagSettings.COUNT; id++) {
             if (BagSettings.pageOf(id) != configPage || !BackpackBuffHandler.isAvailable(id)) continue;
             int row = rowY(id);
-            drawRect(x + 114, row - 1, x + 407, row + 12, (BagSettings.rowOf(id) % 2 == 0) ? 0xFFF4F6F6 : 0xFFF9F9F8);
+            drawRect(x + 114, row - 1, x + 407, row + 12, (BagSettings.rowOf(id) % 2 == 0) ? 0xFF384C5F : 0xFF3D5164);
             fontRendererObj.drawString(I18n.format(BagSettings.LANG_KEYS[id]), x + 119, row + 2, BackpackButton.INK);
             if (!BagSettings.isBoolean(id)) {
                 int left = x + VALUE_BOX_X;
-                drawRect(left, row, left + VALUE_BOX_WIDTH, row + 12, id == valueEditorId ? 0xFFC879A0 : 0xFFA8BCC9);
-                drawRect(left + 1, row + 1, left + VALUE_BOX_WIDTH - 1, row + 11, 0xFFFFFDFB);
+                drawRect(left, row, left + VALUE_BOX_WIDTH, row + 12, id == valueEditorId ? 0xFFCC91A9 : 0xFF70879A);
+                drawRect(left + 1, row + 1, left + VALUE_BOX_WIDTH - 1, row + 11, 0xFF2E4051);
                 if (id != valueEditorId) {
                     String label = valueLabel(id, BagSettings.getFloat(bag, id));
                     fontRendererObj.drawString(
@@ -613,7 +613,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         int y = rowY(id) - 10;
         String label = ui(key);
         fontRendererObj.drawString(label, x, y, BackpackButton.MUTED);
-        drawRect(x + fontRendererObj.getStringWidth(label) + 6, y + 4, panelX() + 406, y + 5, 0xFFCCDBE2);
+        drawRect(x + fontRendererObj.getStringWidth(label) + 6, y + 4, panelX() + 406, y + 5, 0xFF637C90);
     }
 
     @Override
@@ -734,7 +734,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
         if (!flag1) {
             if (flag) {
-                drawRect(i, j, i + 16, j + 16, -2130706433);
+                drawRect(i, j, i + 16, j + 16, BackpackButton.SLOT_HOVER);
             }
 
             GL11.glEnable(GL11.GL_DEPTH_TEST);

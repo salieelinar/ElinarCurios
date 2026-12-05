@@ -222,7 +222,7 @@ public final class BagOverlay {
         if (hoveredSlot >= 0) {
             final int slotX = x + GRID_X + (hoveredSlot % COLUMNS) * SLOT_SIZE;
             final int slotY = y + GRID_Y + (hoveredSlot / COLUMNS) * SLOT_SIZE;
-            rect(slotX, slotY, slotX + 16, slotY + 16, 0x66FFFFFF);
+            rect(slotX, slotY, slotX + 16, slotY + 16, BackpackButton.SLOT_HOVER);
         }
     }
 
@@ -266,7 +266,7 @@ public final class BagOverlay {
         }
         if (tooltipY < 0) tooltipY = 0;
 
-        rect(tooltipX - 3, tooltipY - 3, tooltipX + width + 3, tooltipY + lines.size() * 10 + 3, 0xF0100010);
+        rect(tooltipX - 3, tooltipY - 3, tooltipX + width + 3, tooltipY + lines.size() * 10 + 3, 0xF022303E);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         for (int i = 0; i < lines.size(); i++) {
             mc.fontRenderer.drawStringWithShadow(lines.get(i), tooltipX, tooltipY + i * 10, 0xFFFFFF);
