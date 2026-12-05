@@ -23,16 +23,16 @@ public final class ModelUniversalManaPool extends ModelBase {
     private static final float EAR_HEIGHT = 1.75F;
 
     // Profile of the north wall in block pixels. Include the ear corners so the ears rise from the curved rim.
-    private static final float[] PROFILE = { 0, ARCH_START, 3.25F, EAR_START, EAR_TIP, EAR_END, 6.75F, 7.4F, 8.0F,
-        8.6F, 9.25F, 16.0F - EAR_END, 16.0F - EAR_TIP, 16.0F - EAR_START, 12.75F, ARCH_END, 16.0F };
+    private static final float[] PROFILE = { 0, ARCH_START, 3.25F, EAR_START, EAR_TIP, EAR_END, 6.75F, 7.4F, 8.0F, 8.6F,
+        9.25F, 16.0F - EAR_END, 16.0F - EAR_TIP, 16.0F - EAR_START, 12.75F, ARCH_END, 16.0F };
 
     private final ModelRenderer[] boxes;
 
     public ModelUniversalManaPool() {
         textureWidth = 64;
         textureHeight = 32;
-        boxes = new ModelRenderer[] { box(-8, 23, -8, 16, 1, 16), box(-8, 16, -8, 16, 7, 1),
-            box(-8, 16, -7, 1, 7, 14), box(7, 16, -7, 1, 7, 14) };
+        boxes = new ModelRenderer[] { box(-8, 23, -8, 16, 1, 16), box(-8, 16, -8, 16, 7, 1), box(-8, 16, -7, 1, 7, 14),
+            box(7, 16, -7, 1, 7, 14) };
     }
 
     public void render() {
@@ -61,8 +61,8 @@ public final class ModelUniversalManaPool extends ModelBase {
         final float t = Math.max(0, Math.min(1, (x - ARCH_START) / (ARCH_END - ARCH_START)));
         final float arch = 4 * t * (1 - t);
         final float half = Math.min(x, 16 - x);
-        final float ear = Math.max(0, Math.min((half - EAR_START) / (EAR_TIP - EAR_START),
-            (EAR_END - half) / (EAR_END - EAR_TIP)));
+        final float ear = Math
+            .max(0, Math.min((half - EAR_START) / (EAR_TIP - EAR_START), (EAR_END - half) / (EAR_END - EAR_TIP)));
         return RIM_Y + ARCH_HEIGHT * arch * arch + EAR_HEIGHT * ear;
     }
 

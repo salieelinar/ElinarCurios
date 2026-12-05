@@ -4,7 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.texture.TextureMap;
-import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
@@ -34,7 +33,8 @@ import vazkii.botania.common.block.tile.mana.TilePool;
 public final class RenderUniversalManaPool extends TileEntitySpecialRenderer implements ISimpleBlockRenderingHandler {
 
     private static final ResourceLocation POOL_TEXTURE = new ResourceLocation(
-        "botania", "textures/model/dilutedPool.png");
+        "botania",
+        "textures/model/dilutedPool.png");
     private static final float LIQUID_INSET = 1.0F / 16.0F;
     private static final float EMPTY_SURFACE = 0.07F;
     private static final float LIQUID_RANGE = 0.4F;
@@ -130,8 +130,8 @@ public final class RenderUniversalManaPool extends TileEntitySpecialRenderer imp
     }
 
     @Override
-    public boolean renderWorldBlock(final IBlockAccess world, final int x, final int y, final int z,
-        final Block block, final int modelId, final RenderBlocks renderer) {
+    public boolean renderWorldBlock(final IBlockAccess world, final int x, final int y, final int z, final Block block,
+        final int modelId, final RenderBlocks renderer) {
         return false;
     }
 
