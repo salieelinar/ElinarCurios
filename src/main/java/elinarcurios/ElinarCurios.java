@@ -15,6 +15,7 @@ import net.minecraft.item.Item;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
@@ -71,6 +72,16 @@ public final class ElinarCurios {
     }
 
     @Mod.EventHandler
+    public void loadComplete(final FMLLoadCompleteEvent event) {
+        // 混沌之源的全部源质：LoadComplete 时所有 mod（含 TC 与 addon）的 aspect 已经注册完。
+        // 必须用 @Mod.EventHandler —— 1.7.10 的 FMLLoadCompleteEvent 是 FML 加载状态事件
+        // （FMLEvent），不是 EventBus 的 Event 子类，@SubscribeEvent 注册会直接抛异常。
+        if (cpw.mods.fml.common.Loader.isModLoaded("Thaumcraft")) {
+            elinarcurios.compat.ChaosOriginAspects.registerAll();
+        }
+    }
+
+    @Mod.EventHandler
     public void serverStarting(final FMLServerStartingEvent event) {
         event.registerServerCommand(new elinarcurios.command.CommandElinar());
     }
@@ -82,6 +93,12 @@ public final class ElinarCurios {
         if (cpw.mods.fml.common.Loader.isModLoaded("Thaumcraft")) {
             elinarcurios.player.ElinarWandLightHandler.removeAll();
         }
+        // 巫术软联动：清掉无尽背包注册的随身能量源（整合服 statics 会跨存档存活）。
+        if (cpw.mods.fml.common.Loader.isModLoaded("witchery")) {
+            elinarcurios.compat.WitcheryPowerCompat.clearAll();
+        }
+        // 矿灯是真实世界方块，停服前移除，避免残留在存档里。
+        elinarcurios.player.BackpackBuffHandler.removeAllLightsForServerStop();
     }
 
     /** 退档 / 服务器停止：清空束流虚空的 UUID 注册表，避免跨存档留下死引用；清掉杖池缓存。 */

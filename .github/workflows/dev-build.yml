@@ -1,0 +1,127 @@
+name: Dev Build
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - DEV_BUILD_REQUEST.txt
+      - DEV_RELEASE_NOTES.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-build-release
+  queue: max
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.request.outputs.mode }}
+      version: ${{ steps.request.outputs.version }}
+      request: ${{ steps.request.outputs.request }}
+      notes: ${{ steps.request.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read changes in this push
+        id: request
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          changes=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- DEV_BUILD_REQUEST.txt DEV_RELEASE_NOTES.md)
+          if grep -Fxq DEV_RELEASE_NOTES.md <<< "$changes"; then
+            echo "notes=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Fxq DEV_BUILD_REQUEST.txt <<< "$changes"; then
+            request=$(cat DEV_BUILD_REQUEST.txt)
+            pattern="^(verify|publish) ([0-9]+\.[0-9]+\.[0-9]+) ([0-9]+)$"
+            if [[ ! $request =~ $pattern ]]; then
+              echo "Expected: verify or publish, base version, and request number" >&2
+              exit 1
+            fi
+            printf 'mode=%s\nversion=v%s-dev-%s\nrequest=%s\n' \
+              "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${GITHUB_SHA:0:12}" "$request" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.mode != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            25
+      - name: Fetch and verify the GTNH build dependencies
+        run: python3 tools/dev-build-dependencies.py "$RUNNER_TEMP/gtnh-build-libs"
+      - name: Build the playable JAR
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          export GTNH_BUILD_LIBS="$RUNNER_TEMP/gtnh-build-libs"
+          bash gradlew build --no-daemon --console=plain
+          jar="build/libs/ElinarCurios-$VERSION.jar"
+          python3 - "$jar" "$VERSION" <<'PY'
+          import json
+          import sys
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as jar:
+              metadata = json.loads(jar.read("mcmod.info"))
+              mod = next(item for item in metadata if item["modid"] == "elinarcurios")
+              if mod["version"] != sys.argv[2]:
+                  raise SystemExit(f"Unexpected JAR version: {mod['version']}")
+          PY
+          mkdir -p release-artifact
+          cp "$jar" release-artifact/ElinarCurios-dev-build.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elinarcurios-dev-build
+          path: release-artifact/ElinarCurios-dev-build.jar
+          if-no-files-found: error
+
+  release:
+    needs: [plan, build]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.plan.outputs.notes == 'true' || needs.plan.outputs.mode == 'publish') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.mode == 'publish'
+        with:
+          name: elinarcurios-dev-build
+          path: release-artifact
+      - name: Update the dev-build pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          REQUEST: ${{ needs.plan.outputs.request }}
+        run: |
+          if [[ "$MODE" == publish ]]; then
+            if [[ $(cat DEV_BUILD_REQUEST.txt) != "$REQUEST" ]]; then
+              echo "A newer build request superseded this package."
+              exit 0
+            fi
+            python3 tools/publish-dev-build.py "$VERSION" release-artifact/ElinarCurios-dev-build.jar
+          else
+            python3 tools/publish-dev-build.py
+          fi

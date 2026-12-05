@@ -1,4 +1,8 @@
-# Elinar Curios
+<p align="center">
+  <img src="docs/images/infinite-backpack.png" width="128" height="128" alt="无尽背包像素图标">
+</p>
+
+<h1 align="center">Elinar Curios</h1>
 
 基于GTNH（Minecraft 1.7.10）的私货模组，一些零零碎碎自用的小物品和提升体验的修改。
 有关机器配置可输入 /Elinar 查看说明
@@ -6,22 +10,22 @@
 
 ## 下载
 
-- 稳定版：[GitHub Releases](https://github.com/salieelinar/ElinarCurios/releases/latest)
+- 稳定版：[v1.0.2](https://github.com/salieelinar/ElinarCurios/releases/tag/v1.0.2)
 - 开发版（Dev Build）：[最新开发构建](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)（仅供测试，可能不稳定，随 dev 分支更新）
 
 本模组部分功能基于 [GTNLLib](https://github.com/GTNotLeisure/GTNLLib) 及 [GT-Not-Leisure](https://github.com/GTNotLeisure/GT-Not-Leisure) 实现，未安装不影响模组运行
 
 本 mod 现最新构建版本暂只兼容 GTNH 2.9.0 stable（2.9.1-2.9.2 因 MUI2 的更新导致暂不兼容）
 
-## 无限背包
+## 无尽背包
 
 - 243 格，单格上限 2,147,483,647（Integer.MAX_VALUE），自动合并、溢出安全
-- 500×276 无限箱风格界面，数量按 K / M / B 显示
-- 可穿在背上（自带龙形背包皮肤），穿戴时提供夜视，可在界面里开关
+- 27×9 格物品页，数量按 K / M / B 显示
+- 可穿在背上（蓝粉白外壳，带流动的时空观察窗），穿戴时提供夜视，可在界面里开关
 - 「幽灵」开关：开启后你依然可见，但怪物不再把你当作目标
 - 穿戴时防御：免伤免死、`/clear` 对你不生效、死亡与重生不丢背包、免疫负面效果、自动清除神秘时代扭曲；被盗贼骷髅或缴械法术命中也不会掉手持
-- 快捷键 `B` 打开背包，可在「控制」里改键
-- 自带神奇的效果
+- 快捷键 `B` 打开背包（与玩家背包合在一起的界面）。佩戴后可在机器或物品栏界面按 `F6` 打开背包悬窗。穿脱操作在物品页左下角，脱下时需要确认。两个键都能在「控制」里改
+- 在「额外配置」第三页可开启物品吸引，半径为 1–64 格。手动丢物的吸引延迟可设为 1–640 秒，默认 3 秒。挖矿和打怪的掉落物照常吸引。
 
 ## 和平图腾
 
@@ -130,7 +134,7 @@ gradlew.bat spotlessApply build
 ## 许可
 
 - 无限箱存储核心改编自 Avaritiaddons（MPL-2.0）
-- 穿戴系统与皮肤改编自 AdventureBackpack2（LGPL-3.0）
+- 穿戴系统改编自 AdventureBackpack2（LGPL-3.0）
 - 详见 `LICENSES/`（`NOTICE` + 三份许可证全文）
 
 实现细节见 `DEV_GUIDE.md`，菲涅尔透镜的交付说明见 `FRESNEL_LENS.md`。

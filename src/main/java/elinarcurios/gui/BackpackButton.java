@@ -1,0 +1,128 @@
+package elinarcurios.gui;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.util.ResourceLocation;
+
+import org.lwjgl.opengl.GL11;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import elinarcurios.common.Reference;
+
+/** Backpack-specific controls shared by the container screen and the floating window. */
+@SideOnly(Side.CLIENT)
+public final class BackpackButton extends GuiButton {
+
+    public enum Style {
+        TAB,
+        FLAT_TAB,
+        ACTION,
+        STEP,
+        SWITCH,
+        CATEGORY,
+        CLASP
+    }
+
+    public static final int INK = 0xE7EDF0;
+    public static final int MUTED = 0xBDCBD5;
+    public static final int SLOT_HOVER = 0x459CBBD2;
+    private static final int ACTIVE_TEXT = 0xFFF8FB;
+    public static final ResourceLocation INVENTORY = skin("inventory");
+    public static final ResourceLocation UNEQUIP = skin("unequip");
+    public static final ResourceLocation SETTINGS = skin("settings");
+    public static final ResourceLocation OVERLAY = skin("overlay");
+    private static final ResourceLocation BUTTONS = skin("buttons");
+    private static final ResourceLocation CATEGORIES = skin("categories");
+    private final Style style;
+    private int categoryIcon;
+    public boolean selected;
+
+    public BackpackButton(int id, int x, int y, int width, int height, String label, Style style) {
+        super(id, x, y, width, height, label);
+        this.style = style;
+    }
+
+    public BackpackButton withCategoryIcon(int index) {
+        categoryIcon = index;
+        return this;
+    }
+
+    private static ResourceLocation skin(String file) {
+        return new ResourceLocation(Reference.MOD_ID, "textures/gui/backpack/" + file + ".png");
+    }
+
+    public static void background(Minecraft mc, ResourceLocation texture, int x, int y, int width, int height) {
+        GL11.glColor4f(1, 1, 1, 1);
+        mc.getTextureManager()
+            .bindTexture(texture);
+        Gui.func_146110_a(x, y, 0, 0, width, height, width, height);
+    }
+
+    @Override
+    public void drawButton(Minecraft mc, int mx, int my) {
+        if (!visible) return;
+        boolean hover = mx >= xPosition && mx < xPosition + width && my >= yPosition && my < yPosition + height;
+        draw(mc, xPosition, yPosition, width, height, displayString, style, selected, hover);
+        if (style == Style.CATEGORY) {
+            mc.getTextureManager()
+                .bindTexture(CATEGORIES);
+            int color = selected ? ACTIVE_TEXT : INK;
+            GL11.glColor3ub((byte) (color >> 16), (byte) (color >> 8), (byte) color);
+            Gui.func_146110_a(xPosition + 6, yPosition + (height - 8) / 2, categoryIcon * 8, 0, 8, 8, 24, 8);
+            GL11.glColor4f(1, 1, 1, 1);
+        }
+    }
+
+    public static void draw(Minecraft mc, int x, int y, int w, int h, String label, Style style, boolean active,
+        boolean hover) {
+        if (style != Style.FLAT_TAB || active || hover) {
+            int row = active ? (hover ? 4 : 2) : (hover ? 3 : 0);
+            if (!active && !hover) {
+                if (style == Style.ACTION) row = 5;
+                if (style == Style.STEP || style == Style.SWITCH) row = 1;
+            }
+            GL11.glColor4f(1, 1, 1, 1);
+            mc.getTextureManager()
+                .bindTexture(BUTTONS);
+            Tessellator t = Tessellator.instance;
+            t.startDrawingQuads();
+            slice(t, x, y, 3, h, 0, 3, row);
+            slice(t, x + 3, y, w - 6, h, 3, 29, row);
+            slice(t, x + w - 3, y, 3, h, 29, 32, row);
+            t.draw();
+        }
+        int middle = x + w / 2;
+        if (style == Style.CLASP) {
+            int left = x + 5;
+            int top = y + (h - 6) / 2;
+            Gui.drawRect(left, top, left + 8, top + 6, 0xFFB6CDDB);
+            Gui.drawRect(left + 1, top + 1, left + 7, top + 5, 0xFF425A70);
+            Gui.drawRect(left + 3, top + 2, left + 4, top + 6, 0xFFB6CDDB);
+            middle += 6;
+        }
+        if (style == Style.SWITCH) {
+            int k = active ? x + w - 12 : x + 3;
+            Gui.drawRect(k, y + 3, k + 9, y + h - 3, 0xFF5F7486);
+            Gui.drawRect(k + 1, y + 3, k + 8, y + h - 4, 0xFFE0E4E6);
+            middle += active ? -5 : 5;
+        }
+        if (active && style == Style.CATEGORY) Gui.drawRect(x + 2, y + 3, x + 4, y + h - 3, 0xFFE1AAC6);
+        mc.fontRenderer.drawString(
+            label,
+            style == Style.CATEGORY ? x + 17 : middle - mc.fontRenderer.getStringWidth(label) / 2,
+            y + (h - mc.fontRenderer.FONT_HEIGHT) / 2,
+            active ? ACTIVE_TEXT : INK);
+    }
+
+    private static void slice(Tessellator t, int x, int y, int w, int h, int u0, int u1, int row) {
+        double top = row / 6.0;
+        double bottom = (row + 1) / 6.0;
+        t.addVertexWithUV(x, y + h, 0, u0 / 32.0, bottom);
+        t.addVertexWithUV(x + w, y + h, 0, u1 / 32.0, bottom);
+        t.addVertexWithUV(x + w, y, 0, u1 / 32.0, top);
+        t.addVertexWithUV(x, y, 0, u0 / 32.0, top);
+    }
+}

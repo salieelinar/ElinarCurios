@@ -1,100 +1,125 @@
 package elinarcurios.client.model;
 
-import net.minecraft.client.model.ModelBiped;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelRenderer;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.renderer.GLAllocation;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.model.AdvancedModelLoader;
+import net.minecraftforge.client.model.IModelCustom;
 
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import elinarcurios.common.Reference;
 
-/**
- * Backpack model worn on the player's back.
- *
- * <p>
- * Uses the same UV layout as AdventureBackpack2's ModelBackpackArmor (LGPL-3.0), so the
- * Dragon skin texture maps correctly onto it. Tank/tool parts are omitted.
- */
+/** The worn backpack, built around the dimensions of the vanilla player torso. */
 @SideOnly(Side.CLIENT)
-public class ModelBackpack extends ModelBiped {
+public final class ModelBackpack {
 
-    public final ModelRenderer mainBody;
+    private static final ResourceLocation SHELL = new ResourceLocation(
+        Reference.MOD_ID,
+        "textures/models/spacetimeBackpack.png");
+    private static final ResourceLocation WINDOW = new ResourceLocation(
+        Reference.MOD_ID,
+        "textures/models/spacetimeBackpackWindow.png");
+    private static final int ATLAS_COLUMNS = 8;
+    private static final int FRAME_SIZE = 96;
+    private static final int ATLAS_SIZE = 1024;
+    private static final int FRAME_TIME = 2;
 
-    public ModelBackpack() {
-        super();
-        textureWidth = 128;
-        textureHeight = 64;
+    private static final ResourceLocation GEOMETRY = new ResourceLocation(
+        Reference.MOD_ID,
+        "models/spacetimeBackpack.obj");
+    private IModelCustom mesh;
+    private int shellList;
+    private int bareHarnessList;
+    private int armorHarnessList;
 
-        mainBody = new ModelRenderer(this, 0, 9);
-        mainBody.addBox(-5.0F, 0.0F, -3.0F, 10, 9, 5);
-        mainBody.setRotationPoint(0.0F, 0.0F, 0.0F);
-
-        final ModelRenderer leftStrap = new ModelRenderer(this, 21, 24);
-        leftStrap.setRotationPoint(3.0F, 0.0F, -3.0F);
-        leftStrap.addBox(0.0F, 0.0F, -1.0F, 1, 8, 1);
-        mainBody.addChild(leftStrap);
-
-        final ModelRenderer rightStrap = new ModelRenderer(this, 26, 24);
-        rightStrap.setRotationPoint(-4.0F, 0.0F, -3.0F);
-        rightStrap.addBox(0.0F, 0.0F, -1.0F, 1, 8, 1);
-        mainBody.addChild(rightStrap);
-
-        final ModelRenderer top = new ModelRenderer(this, 0, 0);
-        top.setRotationPoint(0.0F, 0.0F, -3.0F);
-        top.addBox(-5.0F, -3.0F, 0.0F, 10, 3, 5);
-        mainBody.addChild(top);
-
-        final ModelRenderer bottom = new ModelRenderer(this, 0, 34);
-        bottom.setRotationPoint(-5.0F, 9.0F, -3.0F);
-        bottom.addBox(0.0F, 0.0F, 0.0F, 10, 1, 4);
-        mainBody.addChild(bottom);
-
-        final ModelRenderer pocketFace = new ModelRenderer(this, 0, 24);
-        pocketFace.setRotationPoint(0.0F, 6.9F, 2.0F);
-        pocketFace.addBox(-4.0F, -6.0F, 0.0F, 8, 6, 2);
-        mainBody.addChild(pocketFace);
-
-        bipedBody.addChild(mainBody);
-
-        // Offset like AdventureBackpack so the bag sits on the back.
-        final float offsetZ = 0.4F;
-        final float offsetY = 0.2F;
-        for (Object o : bipedBody.childModels) {
-            final ModelRenderer part = (ModelRenderer) o;
-            part.offsetX += 0;
-            part.offsetY += offsetY;
-            part.offsetZ += offsetZ;
+    private int compilePart(final String group) {
+        final int list = GLAllocation.generateDisplayLists(1);
+        GL11.glNewList(list, GL11.GL_COMPILE);
+        try {
+            mesh.renderPart(group);
+        } finally {
+            GL11.glEndList();
         }
+        return list;
     }
 
-    /** Copies the body pose from the player's main model (called before render). */
-    public void copyBodyRotation(final ModelBiped reference) {
-        bipedBody.rotateAngleX = reference.bipedBody.rotateAngleX;
-        bipedBody.rotateAngleY = reference.bipedBody.rotateAngleY;
-        bipedBody.rotateAngleZ = reference.bipedBody.rotateAngleZ;
-    }
-
-    /**
-     * Renders only the backpack, transformed by the body rotation, so it follows the
-     * player when turning / sneaking (ModelBiped.render would reset the angles).
-     */
-    @Override
-    public void render(final Entity entity, final float f, final float f1, final float f2, final float f3,
-        final float f4, final float f5) {
+    private void renderShell(final float scale, final boolean armored) {
+        if (mesh == null) {
+            mesh = AdvancedModelLoader.loadModel(GEOMETRY);
+            shellList = compilePart("Shell");
+            bareHarnessList = compilePart("Harness");
+            armorHarnessList = compilePart("ArmorHarness");
+        }
         GL11.glPushMatrix();
-        GL11.glTranslatef(bipedBody.rotationPointX * f5, bipedBody.rotationPointY * f5, bipedBody.rotationPointZ * f5);
-        if (bipedBody.rotateAngleZ != 0.0F) {
-            GL11.glRotatef(bipedBody.rotateAngleZ * (180F / (float) Math.PI), 0.0F, 0.0F, 1.0F);
+        try {
+            GL11.glScalef(scale, scale, scale);
+            GL11.glCallList(shellList);
+            GL11.glCallList(armored ? armorHarnessList : bareHarnessList);
+        } finally {
+            GL11.glPopMatrix();
         }
-        if (bipedBody.rotateAngleY != 0.0F) {
-            GL11.glRotatef(bipedBody.rotateAngleY * (180F / (float) Math.PI), 0.0F, 1.0F, 0.0F);
+    }
+
+    public void renderWorn(final ModelRenderer torso, final float scale, final long worldTicks, final boolean armored) {
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(torso.rotationPointX * scale, torso.rotationPointY * scale, torso.rotationPointZ * scale);
+            GL11.glRotatef((float) Math.toDegrees(torso.rotateAngleZ), 0.0F, 0.0F, 1.0F);
+            GL11.glRotatef((float) Math.toDegrees(torso.rotateAngleY), 0.0F, 1.0F, 0.0F);
+            GL11.glRotatef((float) Math.toDegrees(torso.rotateAngleX), 1.0F, 0.0F, 0.0F);
+
+            Minecraft.getMinecraft().renderEngine.bindTexture(SHELL);
+            renderShell(scale, armored);
+            renderWindow(scale, worldTicks);
+        } finally {
+            GL11.glPopMatrix();
         }
-        if (bipedBody.rotateAngleX != 0.0F) {
-            GL11.glRotatef(bipedBody.rotateAngleX * (180F / (float) Math.PI), 1.0F, 0.0F, 0.0F);
+    }
+
+    private static void renderWindow(final float scale, final long worldTicks) {
+        final int frame = (int) Math.floorMod(worldTicks / FRAME_TIME, (long) ATLAS_COLUMNS * ATLAS_COLUMNS);
+        final int u = frame % ATLAS_COLUMNS * FRAME_SIZE;
+        final int v = frame / ATLAS_COLUMNS * FRAME_SIZE;
+        final float previousTorchLight = OpenGlHelper.lastBrightnessX;
+        final float previousSkyLight = OpenGlHelper.lastBrightnessY;
+        Minecraft.getMinecraft().renderEngine.bindTexture(WINDOW);
+        try {
+            OpenGlHelper.setLightmapTextureCoords(
+                OpenGlHelper.lightmapTexUnit,
+                Math.max(previousTorchLight, 176.0F),
+                Math.max(previousSkyLight, 176.0F));
+            drawGlass(scale, u, v);
+        } finally {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, previousTorchLight, previousSkyLight);
         }
-        GL11.glTranslatef(-(bipedBody.offsetX) * f5, -(bipedBody.offsetY) * f5, -(bipedBody.offsetZ) * f5);
-        mainBody.render(f5);
-        GL11.glPopMatrix();
+    }
+
+    // Cut corners of the glass in the same reference coordinates as the OBJ.
+    private static final int[] GLASS_X = { 83, 69, 69, 83, 204, 218, 218, 204 };
+    private static final int[] GLASS_Y = { 105, 119, 225, 239, 239, 225, 119, 105 };
+
+    private static void drawGlass(final float scale, final int frameU, final int frameV) {
+        final Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawing(GL11.GL_TRIANGLE_FAN);
+        tessellator.setNormal(0.0F, 0.0F, 1.0F);
+        for (int i = 0; i < GLASS_X.length; i++) {
+            final int x = GLASS_X[i];
+            final int y = GLASS_Y[i];
+            final double u = frameU + 0.5 + (x - 69) / 149.0 * (FRAME_SIZE - 1);
+            final double v = frameV + 0.5 + (y - 105) / 134.0 * (FRAME_SIZE - 1);
+            tessellator.addVertexWithUV(
+                (144 - x) / 34.0 * scale,
+                (0.85 + y / 34.0) * scale,
+                5.99 * scale,
+                u / ATLAS_SIZE,
+                v / ATLAS_SIZE);
+        }
+        tessellator.draw();
     }
 }

@@ -14,10 +14,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiLabel;
+import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
-import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -27,7 +27,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -37,20 +36,45 @@ import org.lwjgl.opengl.GL12;
 
 import elinarcurios.ElinarCurios;
 import elinarcurios.client.RenderItemInfinity;
-import elinarcurios.common.Reference;
+import elinarcurios.gui.BackpackButton.Style;
 import elinarcurios.inventory.ContainerInfiniteBackpack;
 import elinarcurios.inventory.InventoryInfiniteBackpack;
 import elinarcurios.item.ItemInfiniteBackpack;
 import elinarcurios.network.EquipUnequipBagPacket;
 import elinarcurios.network.InfiniteBagClick;
 import elinarcurios.network.RequestCurrentPagePacket;
+import elinarcurios.network.SetBagSettingPacket;
 import elinarcurios.network.SwitchPagePacket;
 import elinarcurios.network.ToggleBuffPacket;
+import elinarcurios.player.BackpackBuffHandler;
+import elinarcurios.util.BagSettings;
 
 public final class GuiInfiniteBackpack extends GuiContainer {
 
     private static final RenderItemInfinity renderItemInfinity = new RenderItemInfinity();
     private final boolean fromWearing;
+    private static final int EAR_HEIGHT = 12;
+    private static final int CONFIRM_WIDTH = 240;
+    private static final int CONFIRM_HEIGHT = 82;
+    private boolean confirmingUnequip;
+    private BackpackButton keepWearing;
+    private BackpackButton confirmUnequip;
+
+    // Extra configuration overlay (movement / perception), opened from the top bar.
+    private static final int BTN_EXTRA_CONFIG = 200;
+    private static final int BTN_EXTRA_DONE = 201;
+    private static final int BTN_EXTRA_BASE = 300;
+    private static final int BTN_EXTRA_PAGE_BASE = 400;
+    private static final int PANEL_WIDTH = 420;
+    private static final int PANEL_HEIGHT = 236;
+    private static final int ROW_TOP = 51;
+    private static final int ROW_HEIGHT = 14;
+    private static final int VALUE_BOX_X = 342;
+    private static final int VALUE_BOX_WIDTH = 42;
+    private boolean extraConfigOpen;
+    private int configPage = 1;
+    private GuiTextField valueEditor;
+    private int valueEditorId = -1;
 
     private Slot clickedSlot;
     private boolean isRightMouseClick;
@@ -78,46 +102,71 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         super(new ContainerInfiniteBackpack(bagStack, inventoryPlayer));
         this.fromWearing = fromWearing;
         xSize = 500;
-        ySize = 276;
+        ySize = 304 + EAR_HEIGHT;
+        // Shift the client container's display coordinates together; slot IDs and inventories stay in order.
+        for (Object entry : inventorySlots.inventorySlots) {
+            ((Slot) entry).yDisplayPosition += 26 + EAR_HEIGHT;
+        }
     }
 
-    private static final ResourceLocation BAG_GUI_TEXTURE = new ResourceLocation(
-        Reference.MOD_ID,
-        "textures/gui/infiniteBackpack.png");
+    private int panelX() {
+        return (width - PANEL_WIDTH) / 2;
+    }
+
+    private int panelY() {
+        return (height - PANEL_HEIGHT) / 2;
+    }
+
+    private static String ui(String key) {
+        return I18n.format("elinarcurios.bagui." + key);
+    }
 
     @Override
     public void initGui() {
         super.initGui();
+        cancelValueEditor();
         buttonList.clear();
-        // Equip/unequip: small button in the top-right corner, clear of the slot grid.
+        final int bodyTop = guiTop + EAR_HEIGHT;
+        final int dialogX = (width - CONFIRM_WIDTH) / 2;
+        final int dialogY = (height - CONFIRM_HEIGHT) / 2;
+        keepWearing = new BackpackButton(-1, dialogX + 62, dialogY + 48, 80, 16, ui("keep"), Style.ACTION);
+        confirmUnequip = new BackpackButton(-2, dialogX + 149, dialogY + 48, 79, 16, ui("confirm"), Style.TAB);
+        confirmUnequip.selected = true;
         buttonList.add(
-            new GuiMiniButton(
+            new BackpackButton(
                 0,
-                guiLeft + xSize - 56,
-                guiTop + 3,
-                52,
-                13,
-                I18n.format(fromWearing ? "button.elinarcurios.unequip" : "button.elinarcurios.equip")));
-        // Passive buff toggle(s), laid out right-to-left next to the equip button.
+                guiLeft + 10,
+                bodyTop + 286,
+                88,
+                16,
+                I18n.format(fromWearing ? "button.elinarcurios.unequip" : "button.elinarcurios.equip"),
+                Style.CLASP));
+
         final boolean[] flags = ItemInfiniteBackpack.getBuffFlags(getContainer().getBagStack());
-        for (int i = 0; i < ItemInfiniteBackpack.BUFF_KEYS.length; i++) {
-            final int x = guiLeft + xSize - 56 - (ItemInfiniteBackpack.BUFF_KEYS.length - i) * 38;
-            buttonList.add(new GuiMiniButton(1 + i, x, guiTop + 3, 34, 13, buffButtonLabel(i, flags[i])));
+        for (int i = 0; i < flags.length; i++) {
+            BackpackButton toggle = new BackpackButton(
+                1 + i,
+                guiLeft + 443,
+                bodyTop + 230 + i * 26,
+                46,
+                15,
+                stateLabel(flags[i]),
+                Style.SWITCH);
+            toggle.selected = flags[i];
+            buttonList.add(toggle);
         }
-        // Page tabs: 10 compact square buttons right of the title, current page highlighted.
-        final int titleWidth = fontRendererObj.getStringWidth(I18n.format("container.infiniteBackpack"));
-        final int pageX = 7 + titleWidth + 10;
         final int currentPage = getContainer().getCurrentPage();
         for (int i = 0; i < ItemInfiniteBackpack.PAGE_COUNT; i++) {
-            final GuiMiniButton pageButton = new GuiMiniButton(
+            BackpackButton tab = new BackpackButton(
                 100 + i,
-                guiLeft + pageX + i * 15,
-                guiTop + 3,
+                guiLeft + 72 + i * 19,
+                bodyTop + 26,
+                16,
                 13,
-                13,
-                Integer.toString(i + 1));
-            pageButton.selected = i == currentPage;
-            buttonList.add(pageButton);
+                Integer.toString(i + 1),
+                Style.TAB);
+            tab.selected = i == currentPage;
+            buttonList.add(tab);
         }
         // Ask the server which page is active (query only, never switches). The client-side
         // copy of a worn bag is stale after page switches (it is only synced on
@@ -125,25 +174,221 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         // refreshes the tab highlight. Sending a SwitchPagePacket here would be destructive:
         // the server would switch (and re-remember) the page back to the stale client value.
         ElinarCurios.networkWrapper.sendToServer(new RequestCurrentPagePacket.Message());
+
+        buttonList.add(
+            new BackpackButton(
+                BTN_EXTRA_CONFIG,
+                guiLeft + 425,
+                bodyTop + 6,
+                64,
+                15,
+                I18n.format("button.elinarcurios.extra"),
+                Style.ACTION));
+        buildExtraConfigButtons();
+    }
+
+    private void buildExtraConfigButtons() {
+        final int x = panelX();
+        final int y = panelY();
+        buttonList.add(
+            new BackpackButton(
+                BTN_EXTRA_DONE,
+                x + 359,
+                y + 6,
+                49,
+                15,
+                I18n.format("button.elinarcurios.extra.done"),
+                Style.ACTION));
+        for (int page = 1; page <= 3; page++) {
+            buttonList.add(
+                new BackpackButton(
+                    BTN_EXTRA_PAGE_BASE + page,
+                    x + 16,
+                    y + 51 + (page - 1) * 21,
+                    83,
+                    17,
+                    ui("category." + page),
+                    Style.CATEGORY).withCategoryIcon(page - 1));
+        }
+        for (int id = 0; id < BagSettings.COUNT; id++) {
+            if (!BackpackBuffHandler.isAvailable(id)) continue;
+            final int row = rowY(id);
+            final int button = BTN_EXTRA_BASE + id * 3;
+            if (BagSettings.isBoolean(id)) {
+                buttonList.add(new BackpackButton(button, x + 351, row, 53, 12, "", Style.SWITCH));
+            } else {
+                buttonList.add(new BackpackButton(button, x + 325, row, 14, 12, "-", Style.STEP));
+                buttonList.add(new BackpackButton(button + 1, x + 387, row, 17, 12, "+", Style.STEP));
+            }
+        }
+        refreshConfigVisibility();
+        refreshExtraConfig();
+    }
+
+    private int rowY(int id) {
+        int y = panelY() + ROW_TOP + BagSettings.rowOf(id) * ROW_HEIGHT;
+        if (BagSettings.pageOf(id) == 2) {
+            y += 10;
+            if (id >= BagSettings.BUFF_RESISTANCE) y += 10;
+            if (id >= BagSettings.MINE_LIGHT) y += 10;
+        }
+        return y;
+    }
+
+    private static String stateLabel(boolean enabled) {
+        return I18n.format(enabled ? "elinarcurios.config.on" : "elinarcurios.config.off");
+    }
+
+    private void setExtraConfigOpen(final boolean open) {
+        extraConfigOpen = open;
+        if (open) configPage = 1;
+        cancelValueEditor();
+        refreshConfigVisibility();
+        refreshExtraConfig();
+    }
+
+    /** Shows only the controls of the current page (pages 1-3), plus the page buttons. */
+    private void refreshConfigVisibility() {
+        for (Object o : buttonList) {
+            final GuiButton b = (GuiButton) o;
+            if (b.id == BTN_EXTRA_DONE) {
+                b.visible = extraConfigOpen;
+            } else if (b.id >= BTN_EXTRA_PAGE_BASE) {
+                b.visible = extraConfigOpen;
+                if (b instanceof BackpackButton) {
+                    ((BackpackButton) b).selected = b.id - BTN_EXTRA_PAGE_BASE == configPage;
+                }
+            } else if (b.id >= BTN_EXTRA_BASE) {
+                final int settingId = (b.id - BTN_EXTRA_BASE) / 3;
+                b.visible = extraConfigOpen && BagSettings.pageOf(settingId) == configPage
+                    && BackpackBuffHandler.isAvailable(settingId);
+            } else {
+                b.visible = !extraConfigOpen;
+            }
+        }
+    }
+
+    /** Re-reads the bag NBT and refreshes the toggle labels (state packet / page refresh). */
+    public void refreshExtraConfig() {
+        for (Object o : buttonList) {
+            final GuiButton b = (GuiButton) o;
+            if (b.id == BTN_EXTRA_DONE || b.id < BTN_EXTRA_BASE) continue;
+            final int settingId = (b.id - BTN_EXTRA_BASE) / 3;
+            if (settingId < 0 || settingId >= BagSettings.COUNT) continue;
+            if (b instanceof BackpackButton && BagSettings.isBoolean(settingId)) {
+                boolean enabled = BagSettings.getBoolean(getContainer().getBagStack(), settingId);
+                ((BackpackButton) b).selected = enabled;
+                b.displayString = stateLabel(enabled);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- numeric value editor
+
+    /**
+     * Row whose value label is under the mouse, or -1. Clicking the value field lets the player type
+     * an exact number (the +/- buttons stay for small adjustments; 65535 would otherwise be 65535
+     * clicks).
+     */
+    private int valueSettingAt(final int mouseX, final int mouseY) {
+        if (mouseX < panelX() + VALUE_BOX_X || mouseX >= panelX() + VALUE_BOX_X + VALUE_BOX_WIDTH) return -1;
+        for (int id = 0; id < BagSettings.COUNT; id++) {
+            if (BagSettings.pageOf(id) != configPage || BagSettings.isBoolean(id)
+                || !BackpackBuffHandler.isAvailable(id)) continue;
+            if (mouseY >= rowY(id) && mouseY < rowY(id) + 12) return id;
+        }
+        return -1;
+    }
+
+    private void beginValueEdit(final int settingId) {
+        final float value = BagSettings.getFloat(getContainer().getBagStack(), settingId);
+        final String text = BagSettings.pageOf(settingId) == 1 ? String.format(java.util.Locale.ROOT, "%.1f", value)
+            : Integer.toString(Math.round(value));
+        valueEditor = new GuiTextField(
+            fontRendererObj,
+            panelX() + VALUE_BOX_X + 2,
+            rowY(settingId) + 2,
+            VALUE_BOX_WIDTH - 4,
+            9);
+        valueEditor.setMaxStringLength(7);
+        valueEditor.setEnableBackgroundDrawing(false);
+        valueEditor.setTextColor(BackpackButton.INK);
+        valueEditor.setText(text);
+        valueEditor.setCursorPositionEnd();
+        valueEditor.setSelectionPos(0);
+        valueEditor.setFocused(true);
+        valueEditorId = settingId;
+    }
+
+    private void cancelValueEditor() {
+        valueEditor = null;
+        valueEditorId = -1;
+    }
+
+    /** Parses the typed value, writes it to the bag NBT and syncs it to the server. */
+    private void commitValueEditor() {
+        if (valueEditor == null || valueEditorId < 0) return;
+        final int settingId = valueEditorId;
+        final ItemStack bag = getContainer().getBagStack();
+        final String text = valueEditor.getText()
+            .trim();
+        float value;
+        try {
+            value = BagSettings.pageOf(settingId) == 1 ? Float.parseFloat(text) : Integer.parseInt(text);
+        } catch (final NumberFormatException invalid) {
+            cancelValueEditor();
+            return;
+        }
+        if (Float.isNaN(value) || Float.isInfinite(value)) {
+            cancelValueEditor();
+            return;
+        }
+        final float stored = BagSettings.set(bag, settingId, value);
+        ElinarCurios.networkWrapper.sendToServer(new SetBagSettingPacket.Message(settingId, stored));
+        cancelValueEditor();
+        refreshExtraConfig();
+    }
+
+    private boolean isMouseOverValueEditor(final int mouseX, final int mouseY) {
+        return valueEditor != null && mouseX >= valueEditor.xPosition
+            && mouseX < valueEditor.xPosition + valueEditor.width
+            && mouseY >= valueEditor.yPosition
+            && mouseY < valueEditor.yPosition + valueEditor.height;
+    }
+
+    private void handleExtraConfigButton(final int local) {
+        cancelValueEditor();
+        final int settingId = local / 3;
+        final int action = local % 3;
+        if (settingId < 0 || settingId >= BagSettings.COUNT) return;
+        final ItemStack bag = getContainer().getBagStack();
+        if (!ItemInfiniteBackpack.isInfiniteBackpack(bag)) return;
+
+        final float current = BagSettings.getFloat(bag, settingId);
+        final float next;
+        if (BagSettings.isBoolean(settingId)) {
+            next = current != 0F ? 0F : 1F;
+        } else {
+            final float step = BagSettings.step(settingId) * (isShiftKeyDown() ? 10F : 1F);
+            next = action == 1 ? current + step : current - step;
+        }
+        final float stored = BagSettings.set(bag, settingId, next);
+        ElinarCurios.networkWrapper.sendToServer(new SetBagSettingPacket.Message(settingId, stored));
+        refreshExtraConfig();
     }
 
     private ContainerInfiniteBackpack getContainer() {
         return (ContainerInfiniteBackpack) inventorySlots;
     }
 
-    private String buffButtonLabel(final int index, final boolean enabled) {
-        return I18n.format(ItemInfiniteBackpack.BUFF_LANG_KEYS[index]) + (enabled ? "\u221a" : "\u00d7");
-    }
-
-    /** Called when the server confirms a buff toggle. */
     public void refreshBuffButtons() {
         final boolean[] flags = ItemInfiniteBackpack.getBuffFlags(getContainer().getBagStack());
-        for (int i = 0; i < ItemInfiniteBackpack.BUFF_KEYS.length; i++) {
-            for (Object o : buttonList) {
-                if (o instanceof GuiButton) {
-                    final GuiButton b = (GuiButton) o;
-                    if (b.id == 1 + i) b.displayString = buffButtonLabel(i, flags[i]);
-                }
+        for (Object entry : buttonList) {
+            if (!(entry instanceof BackpackButton)) continue;
+            BackpackButton button = (BackpackButton) entry;
+            if (button.id >= 1 && button.id <= flags.length) {
+                button.selected = flags[button.id - 1];
+                button.displayString = stateLabel(button.selected);
             }
         }
     }
@@ -151,10 +396,19 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     @Override
     protected void actionPerformed(final GuiButton button) {
         if (button.id == 0) {
-            ElinarCurios.networkWrapper.sendToServer(
-                new EquipUnequipBagPacket.Message(
-                    fromWearing ? EquipUnequipBagPacket.UNEQUIP : EquipUnequipBagPacket.EQUIP));
-            mc.displayGuiScreen(null);
+            if (fromWearing) confirmingUnequip = true;
+            else changeWearState(EquipUnequipBagPacket.EQUIP);
+        } else if (button.id == BTN_EXTRA_CONFIG) {
+            setExtraConfigOpen(true);
+        } else if (button.id == BTN_EXTRA_DONE) {
+            setExtraConfigOpen(false);
+        } else if (button.id >= BTN_EXTRA_PAGE_BASE) {
+            cancelValueEditor();
+            configPage = button.id - BTN_EXTRA_PAGE_BASE;
+            refreshConfigVisibility();
+            refreshExtraConfig();
+        } else if (button.id >= BTN_EXTRA_BASE) {
+            handleExtraConfigButton(button.id - BTN_EXTRA_BASE);
         } else if (button.id >= 1 && button.id <= ItemInfiniteBackpack.BUFF_KEYS.length) {
             ElinarCurios.networkWrapper.sendToServer(new ToggleBuffPacket.Message((byte) (button.id - 1)));
         } else if (button.id >= 100 && button.id < 100 + ItemInfiniteBackpack.PAGE_COUNT) {
@@ -162,11 +416,16 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         }
     }
 
+    private void changeWearState(byte action) {
+        ElinarCurios.networkWrapper.sendToServer(new EquipUnequipBagPacket.Message(action));
+        mc.thePlayer.closeScreen();
+    }
+
     /** Called when the server confirms a page switch: highlight the new active tab. */
     public void refreshPageButtons(final int page) {
         for (Object o : buttonList) {
-            if (o instanceof GuiMiniButton) {
-                final GuiMiniButton b = (GuiMiniButton) o;
+            if (o instanceof BackpackButton) {
+                final BackpackButton b = (BackpackButton) o;
                 if (b.id >= 100 && b.id < 100 + ItemInfiniteBackpack.PAGE_COUNT) {
                     b.selected = b.id - 100 == page;
                 }
@@ -176,27 +435,76 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     @Override
     protected void drawGuiContainerBackgroundLayer(final float par1, final int par2, final int par3) {
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        mc.getTextureManager()
-            .bindTexture(BAG_GUI_TEXTURE);
-        final Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.addVertexWithUV(guiLeft, guiTop, 0, 0.0, 0.0);
-        tessellator.addVertexWithUV(guiLeft, guiTop + xSize, 0, 0.0, 1.0);
-        tessellator.addVertexWithUV(guiLeft + xSize, guiTop + xSize, 0, 1.0, 1.0);
-        tessellator.addVertexWithUV(guiLeft + xSize, guiTop, 0, 1.0, 0.0);
-        tessellator.draw();
+        BackpackButton.background(mc, BackpackButton.INVENTORY, guiLeft, guiTop, xSize, ySize);
     }
 
     @Override
-    protected void drawGuiContainerForegroundLayer(final int p_146979_1_, final int p_146979_2_) {
-        fontRendererObj.drawString(I18n.format("container.infiniteBackpack"), 7, 7, 0x404040);
-        fontRendererObj.drawString(I18n.format("container.inventory"), 169, 183, 0x404040);
+    protected void drawGuiContainerForegroundLayer(final int mouseX, final int mouseY) {
+        fontRendererObj.drawString(I18n.format("container.infiniteBackpack"), 40, EAR_HEIGHT + 10, BackpackButton.INK);
+        fontRendererObj.drawString(ui("storage"), 10, EAR_HEIGHT + 28, BackpackButton.MUTED);
+        fontRendererObj.drawString("27 × 9", 452, EAR_HEIGHT + 28, BackpackButton.MUTED);
+        fontRendererObj.drawString(I18n.format("container.inventory"), 170, EAR_HEIGHT + 209, BackpackButton.INK);
+        fontRendererObj.drawString(ui(fromWearing ? "equipment" : "notWorn"), 65, EAR_HEIGHT + 232, BackpackButton.INK);
+        if (!fromWearing) {
+            fontRendererObj.drawString(ui("held"), 65, EAR_HEIGHT + 246, BackpackButton.MUTED);
+            fontRendererObj.drawString(ui("whenWorn"), 362, EAR_HEIGHT + 214, BackpackButton.MUTED);
+        }
+        for (int i = 0; i < ItemInfiniteBackpack.BUFF_KEYS.length; i++) {
+            fontRendererObj.drawString(
+                I18n.format(ItemInfiniteBackpack.BUFF_LANG_KEYS[i]),
+                362,
+                EAR_HEIGHT + 233 + i * 26,
+                BackpackButton.INK);
+        }
+    }
+
+    private float screenScale() {
+        int w = extraConfigOpen ? PANEL_WIDTH : xSize;
+        int h = extraConfigOpen ? PANEL_HEIGHT : ySize;
+        return Math.min(1F, Math.min((float) width / w, (float) height / h));
+    }
+
+    private int localPosition(int position, int extent) {
+        return (int) Math.floor((position - extent / 2F) / screenScale() + extent / 2F);
     }
 
     @Override
     public void drawScreen(final int mouseX, final int mouseY, final float partialTick) {
         drawDefaultBackground();
+        final float scale = screenScale();
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(width * (1 - scale) / 2, height * (1 - scale) / 2, 0);
+            GL11.glScalef(scale, scale, 1);
+            final int x = localPosition(mouseX, width);
+            final int y = localPosition(mouseY, height);
+            if (extraConfigOpen) drawExtraConfigScreen(x, y);
+            else if (confirmingUnequip) {
+                drawInventoryScreen(-10000, -10000, partialTick);
+                drawUnequipConfirmation(x, y);
+            } else drawInventoryScreen(x, y, partialTick);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private void drawUnequipConfirmation(int mouseX, int mouseY) {
+        int x = (width - CONFIRM_WIDTH) / 2;
+        int y = (height - CONFIRM_HEIGHT) / 2;
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        drawRect(guiLeft, guiTop + EAR_HEIGHT, guiLeft + xSize, guiTop + ySize, 0xB01E2A37);
+        BackpackButton.background(mc, BackpackButton.UNEQUIP, x, y, CONFIRM_WIDTH, CONFIRM_HEIGHT);
+        String question = ui("farewell");
+        fontRendererObj
+            .drawString(question, x + 145 - fontRendererObj.getStringWidth(question) / 2, y + 28, BackpackButton.INK);
+        keepWearing.drawButton(mc, mouseX, mouseY);
+        confirmUnequip.drawButton(mc, mouseX, mouseY);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+    }
+
+    private void drawInventoryScreen(int mouseX, int mouseY, float partialTick) {
+        GL11.glDisable(GL11.GL_LIGHTING);
         drawGuiContainerBackgroundLayer(partialTick, mouseX, mouseY);
         GL11.glDisable(GL12.GL_RESCALE_NORMAL);
         RenderHelper.disableStandardItemLighting();
@@ -227,7 +535,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 int j1 = slot.xDisplayPosition;
                 k1 = slot.yDisplayPosition;
                 GL11.glColorMask(true, true, true, false);
-                drawGradientRect(j1, k1, j1 + 16, k1 + 16, -2130706433, -2130706433);
+                drawGradientRect(j1, k1, j1 + 16, k1 + 16, BackpackButton.SLOT_HOVER, BackpackButton.SLOT_HOVER);
                 GL11.glColorMask(true, true, true, true);
                 GL11.glEnable(GL11.GL_LIGHTING);
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -287,6 +595,109 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         GL11.glEnable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         RenderHelper.enableStandardItemLighting();
+    }
+
+    private String valueLabel(final int id, final float value) {
+        if (id == BagSettings.ITEM_MAGNET_RADIUS && value == 0F) return stateLabel(false);
+        if (BagSettings.pageOf(id) == 1) return String.format(java.util.Locale.ROOT, "%.1f", value);
+        return Integer.toString(Math.round(value));
+    }
+
+    private void drawExtraConfigScreen(final int mouseX, final int mouseY) {
+        final int x = panelX();
+        final int y = panelY();
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        BackpackButton.background(mc, BackpackButton.SETTINGS, x, y, PANEL_WIDTH, PANEL_HEIGHT);
+        fontRendererObj.drawString(I18n.format("elinarcurios.config.title"), x + 40, y + 10, BackpackButton.INK);
+        fontRendererObj.drawString(ui("categories"), x + 17, y + 37, BackpackButton.MUTED);
+        String bagName = I18n.format("container.infiniteBackpack");
+        fontRendererObj
+            .drawString(bagName, x + 58 - fontRendererObj.getStringWidth(bagName) / 2, y + 193, BackpackButton.MUTED);
+        fontRendererObj.drawString(ui("category." + configPage), x + 115, y + 35, BackpackButton.INK);
+        fontRendererObj.drawString("0" + configPage + " / 03", x + 366, y + 35, BackpackButton.MUTED);
+        if (configPage == 2) {
+            drawGroupTitle(BagSettings.HEALTH_BONUS, "health");
+            drawGroupTitle(BagSettings.BUFF_RESISTANCE, "buffs");
+            drawGroupTitle(BagSettings.MINE_LIGHT, "lighting");
+        }
+        final ItemStack bag = getContainer().getBagStack();
+        for (int id = 0; id < BagSettings.COUNT; id++) {
+            if (BagSettings.pageOf(id) != configPage || !BackpackBuffHandler.isAvailable(id)) continue;
+            int row = rowY(id);
+            drawRect(x + 114, row - 1, x + 407, row + 12, (BagSettings.rowOf(id) % 2 == 0) ? 0xFF384C5F : 0xFF3D5164);
+            fontRendererObj.drawString(I18n.format(BagSettings.LANG_KEYS[id]), x + 119, row + 2, BackpackButton.INK);
+            if (!BagSettings.isBoolean(id)) {
+                int left = x + VALUE_BOX_X;
+                drawRect(left, row, left + VALUE_BOX_WIDTH, row + 12, id == valueEditorId ? 0xFFCC91A9 : 0xFF70879A);
+                drawRect(left + 1, row + 1, left + VALUE_BOX_WIDTH - 1, row + 11, 0xFF2E4051);
+                if (id != valueEditorId) {
+                    String label = valueLabel(id, BagSettings.getFloat(bag, id));
+                    fontRendererObj.drawString(
+                        label,
+                        left + (VALUE_BOX_WIDTH - fontRendererObj.getStringWidth(label)) / 2,
+                        row + 2,
+                        BackpackButton.INK);
+                }
+            }
+        }
+        if (valueEditor != null) valueEditor.drawTextBox();
+
+        for (Object o : buttonList) {
+            final GuiButton button = (GuiButton) o;
+            if (button.visible) button.drawButton(mc, mouseX, mouseY);
+        }
+    }
+
+    private void drawGroupTitle(int id, String key) {
+        int x = panelX() + 115;
+        int y = rowY(id) - 10;
+        String label = ui(key);
+        fontRendererObj.drawString(label, x, y, BackpackButton.MUTED);
+        drawRect(x + fontRendererObj.getStringWidth(label) + 6, y + 4, panelX() + 406, y + 5, 0xFF637C90);
+    }
+
+    @Override
+    public void updateScreen() {
+        super.updateScreen();
+        if (extraConfigOpen) {
+            refreshExtraConfig();
+            if (valueEditor != null) valueEditor.updateCursorCounter();
+        }
+    }
+
+    @Override
+    public void onGuiClosed() {
+        cancelValueEditor();
+        super.onGuiClosed();
+    }
+
+    @Override
+    protected void keyTyped(final char typedChar, final int keyCode) {
+        if (confirmingUnequip) {
+            if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN
+                || keyCode == Keyboard.KEY_NUMPADENTER) {
+                confirmingUnequip = false;
+            }
+            return;
+        }
+        if (extraConfigOpen) {
+            if (valueEditor != null) {
+                if (keyCode == Keyboard.KEY_RETURN) {
+                    commitValueEditor();
+                } else if (keyCode == Keyboard.KEY_ESCAPE) {
+                    cancelValueEditor();
+                } else {
+                    valueEditor.textboxKeyTyped(typedChar, keyCode);
+                }
+                return;
+            }
+            if (keyCode == Keyboard.KEY_ESCAPE) {
+                setExtraConfigOpen(false);
+                return;
+            }
+        }
+        super.keyTyped(typedChar, keyCode);
     }
 
     private void drawItemStack(ItemStack p_146982_1_, int p_146982_2_, int p_146982_3_, String p_146982_4_) {
@@ -371,7 +782,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
         if (!flag1) {
             if (flag) {
-                drawRect(i, j, i + 16, j + 16, -2130706433);
+                drawRect(i, j, i + 16, j + 16, BackpackButton.SLOT_HOVER);
             }
 
             GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -430,6 +841,47 @@ public final class GuiInfiniteBackpack extends GuiContainer {
      * Called when the mouse is clicked.
      */
     protected void mouseClicked(int p_73864_1_, int p_73864_2_, int p_73864_3_) {
+        p_73864_1_ = localPosition(p_73864_1_, width);
+        p_73864_2_ = localPosition(p_73864_2_, height);
+        if (confirmingUnequip) {
+            if (p_73864_3_ != 0) return;
+            if (keepWearing.mousePressed(mc, p_73864_1_, p_73864_2_)) {
+                keepWearing.func_146113_a(mc.getSoundHandler());
+                selectedButton = keepWearing;
+                confirmingUnequip = false;
+            } else if (confirmUnequip.mousePressed(mc, p_73864_1_, p_73864_2_)) {
+                confirmUnequip.func_146113_a(mc.getSoundHandler());
+                changeWearState(EquipUnequipBagPacket.UNEQUIP);
+            }
+            return;
+        }
+        if (extraConfigOpen) {
+            if (p_73864_3_ == 0) {
+                if (valueEditor != null) {
+                    if (isMouseOverValueEditor(p_73864_1_, p_73864_2_)) {
+                        valueEditor.mouseClicked(p_73864_1_, p_73864_2_, p_73864_3_);
+                        return;
+                    }
+                    commitValueEditor();
+                }
+                final int valueId = valueSettingAt(p_73864_1_, p_73864_2_);
+                if (valueId >= 0) {
+                    beginValueEdit(valueId);
+                    return;
+                }
+                for (int i = 0; i < this.buttonList.size(); ++i) {
+                    final GuiButton guibutton = (GuiButton) this.buttonList.get(i);
+                    if (!guibutton.visible) continue;
+                    if (guibutton.mousePressed(this.mc, p_73864_1_, p_73864_2_)) {
+                        this.selectedButton = guibutton;
+                        guibutton.func_146113_a(this.mc.getSoundHandler());
+                        this.actionPerformed(guibutton);
+                        return;
+                    }
+                }
+            }
+            return;
+        }
         if (p_73864_3_ == 0) {
             for (int l = 0; l < this.buttonList.size(); ++l) {
                 GuiButton guibutton = (GuiButton) this.buttonList.get(l);
@@ -439,12 +891,13 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                         this,
                         guibutton,
                         this.buttonList);
-                    if (MinecraftForge.EVENT_BUS.post(event)) break;
+                    if (MinecraftForge.EVENT_BUS.post(event)) return;
                     this.selectedButton = event.button;
                     event.button.func_146113_a(this.mc.getSoundHandler());
                     this.actionPerformed(event.button);
                     if (this.equals(this.mc.currentScreen)) MinecraftForge.EVENT_BUS
                         .post(new GuiScreenEvent.ActionPerformedEvent.Post(this, event.button, this.buttonList));
+                    return;
                 }
             }
         }
@@ -527,6 +980,9 @@ public final class GuiInfiniteBackpack extends GuiContainer {
      */
     @SuppressWarnings("unchecked")
     protected void mouseClickMove(int p_146273_1_, int p_146273_2_, int p_146273_3_, long p_146273_4_) {
+        p_146273_1_ = localPosition(p_146273_1_, width);
+        p_146273_2_ = localPosition(p_146273_2_, height);
+        if (extraConfigOpen || confirmingUnequip) return;
         Slot slot = getSlotAtPosition(p_146273_1_, p_146273_2_);
         ItemStack itemstack = mc.thePlayer.inventory.getItemStack();
 
@@ -584,9 +1040,19 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     @Override
     protected void mouseMovedOrUp(int p_146286_1_, int p_146286_2_, int p_146286_3_) {
+        p_146286_1_ = localPosition(p_146286_1_, width);
+        p_146286_2_ = localPosition(p_146286_2_, height);
+        if (extraConfigOpen || confirmingUnequip) {
+            if (selectedButton != null && p_146286_3_ == 0) {
+                selectedButton.mouseReleased(p_146286_1_, p_146286_2_);
+                selectedButton = null;
+            }
+            return;
+        }
         if (selectedButton != null && p_146286_3_ == 0) {
             selectedButton.mouseReleased(p_146286_1_, p_146286_2_);
             selectedButton = null;
+            return;
         }
         Slot slot = getSlotAtPosition(p_146286_1_, p_146286_2_);
         int l = guiLeft;

@@ -9,8 +9,28 @@
     "MixinEntityAITarget",
     "MixinWorldClosestVulnerablePlayer",
     "MixinEntityPlayerSlotGuard",
+    "MixinPlayerInventoryToss",
+    "MixinEntityItemMerge",
+    "MixinForgeItemReplacement",
+    "MixinGuiScreen",
+
+    "MixinRenderEventHandlerGoggles",
+
+    "MixinWailaNodeAspects",
+    "MixinTileEntityRendererDispatcherGoggles",
     "MixinMTEChemicalPlant",
     "MixinMTEPurificationUnitDegasser",
-    "MixinMTEPurificationUnitBaryonicPerfection"
+    "MixinMTEPurificationUnitBaryonicPerfection",
+    "MixinHazardProtection",
+    "MixinWandManager",
+    "MixinThaumcraftApiHelper",
+
+
+    "MixinGeneticsUtil",
+    "MixinArmorApiaristHelper",
+    "MixinGSEventHandler",
+    "MixinGSClientEventHandler",
+    "MixinDraconicArmorHandler",
+    "MixinDraconicEventHandler"
   ]
 }

@@ -18,10 +18,7 @@ This project contains code derived from two open-source mods:
    - License: GNU Lesser General Public License v3 (see LICENSES/LICENSE-LGPL3.txt)
    - Derived parts: the wearable back-slot property model (BackpackProperty),
      equip/unequip flow (BackpackUtils), the Dragon backpack passive effects
-     (BackpackAbilities.itemDragon / BackpackRemovals.itemDragon) and the
-     back-rendering model UV layout (ModelBackpackArmor).
-   - The AdventureBackpack "Dragon" skin texture is referenced at runtime from
-     the installed AdventureBackpack2 mod and is not redistributed here.
+     (BackpackAbilities.itemDragon / BackpackRemovals.itemDragon).
 
 3. Avaritia (https://github.com/GTNewHorizons/Avaritia)
    - Author: Spiteful Fox

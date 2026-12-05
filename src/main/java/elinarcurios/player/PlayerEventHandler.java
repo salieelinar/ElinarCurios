@@ -27,6 +27,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import elinarcurios.Config;
+import elinarcurios.compat.WitcheryPowerCompat;
 import elinarcurios.item.ItemInfiniteBackpack;
 import elinarcurios.util.BagUtils;
 import elinarcurios.util.DisarmGuard;
@@ -60,12 +61,40 @@ public class PlayerEventHandler {
     }
 
     /**
+     * Universal safety net for player entity re-creation (vanilla and modded teleporters): whenever
+     * the server puts a player into a world, force the health attribute snapshot out again. The
+     * dedicated dimension/login/respawn handlers in {@link BackpackBuffHandler} do the same; this one
+     * also covers custom teleports that re-add the player without firing those events.
+     */
+    @SubscribeEvent
+    public void onPlayerJoinWorld(final EntityJoinWorldEvent event) {
+        if (event.world == null || event.world.isRemote) return;
+        if (!(event.entity instanceof EntityPlayer)) return;
+        final EntityPlayer player = (EntityPlayer) event.entity;
+        final ItemStack bag = BagUtils.getWornInfiniteBackpack(player);
+        if (bag != null) BackpackHealthHandler.resync(player, bag);
+    }
+
+    /** Witchery: drop the wearable power source on logout (the per-tick sync stops firing). */
+    @SubscribeEvent
+    public void onPlayerLoggedOut(final PlayerEvent.PlayerLoggedOutEvent event) {
+        if (Loader.isModLoaded("witchery")) {
+            WitcheryPowerCompat.remove(event.player);
+        }
+    }
+
+    /**
      * Forge only copies {@code IExtendedEntityProperties} on dimension changes, not on death respawn
      * (see EntityPlayer#clonePlayer). Put the worn backpack back on the fresh player and rescue any
      * backpack that was pulled out of the death drops.
      */
     @SubscribeEvent
     public void onClone(final net.minecraftforge.event.entity.player.PlayerEvent.Clone event) {
+        // Witchery: the old entity is about to be discarded; drop its power source. The fresh player
+        // re-registers on his next tick (the UUID-keyed entry is reused).
+        if (Loader.isModLoaded("witchery")) {
+            WitcheryPowerCompat.remove(event.original);
+        }
         if (!event.wasDeath || !(event.entityPlayer instanceof EntityPlayerMP)) return;
 
         final BagProperty original = BagProperty.get(event.original);
@@ -92,6 +121,11 @@ public class PlayerEventHandler {
         final EntityPlayer player = event.player;
         if (player == null || player.worldObj == null || player.isDead) return;
         final ItemStack worn = BagUtils.getWornInfiniteBackpack(player);
+        // Witchery soft link: publish the wearer as an altar power source while the bag is worn. The
+        // guard lives at this call site, so the compat class is not loaded when Witchery is absent.
+        if (!player.worldObj.isRemote && Loader.isModLoaded("witchery")) {
+            WitcheryPowerCompat.update(player, worn != null && Config.witcheryFreeAltarPower);
+        }
         if (worn == null) return;
 
         // Keep the client-side self-refresh: a 239-tick Night Vision effect is only stable when the

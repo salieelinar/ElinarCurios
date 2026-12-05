@@ -6,11 +6,9 @@
 
 ## 当前版本
 
-**v1.0.1**（2026-11-20）。版本号由 git tag 决定：先提交、打 tag、再构建，产物是 `build/libs/ElinarCurios-<版本>.jar`；没打 tag 就构建会带 `-dirty` 后缀。本版 = dev 线整批合并：天玄之杖（原版低模 + 火把光 + 共享魔力池 + 坩埚分解）、物品 tooltip 末行模组标识、束流系列配方换黑洞种子。
+正式版 **v1.0.2**（2026-12-05）对应 `main` 上的同名标签，可玩包为 `ElinarCurios-v1.0.2.jar`。本版包含无尽背包的时空外观、悬窗、可调吸物半径和手动丢物延迟，以及蓝莓猫猫拉链战斗服、寰宇魔法池和混沌之源。
 
-**tag 不能带空格**：正式 tag 用 `v1.0.1`；显示名/jar 名需要别的写法时，构建前设 `$env:VERSION = "v1.0.1"`（gtnhgradle 读 `System.getenv("VERSION")` 覆盖 git 版本，`mcmod.info` 与 jar 名都会跟着变）。
-
-**dev 分支（2026-11-16 起）**：日常改动提交到 `dev` 分支，dev 包版本 = `v1.0.2-dev-<git short sha，12 位>`（例 `ElinarCurios-v1.0.2-dev-<sha>.jar`）。dev 包**不发正式 Release**，统一发到**固定 dev 页**（tag `dev-build`、页面标 Pre-release，附件固定名 `ElinarCurios-dev-build.jar` 每次覆盖；https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build ），这样别人在 Releases 页无需登录就能下载，也不会顶掉 main 的 Latest 正式版。dev 上可以**连续攒多个功能**，每个功能单独出 dev 包测；等她确认「这一批可以合」时再一次性把 dev 合并到 `main`、打正式 tag 并发正式 Release（不逐个功能合并）。下一正式版从 `1.0.2` 开始。dev 构建前必须 commit（工作区干净），版本里的 sha 才是当前代码。
+后续开发在 `dev` 分支上进行，版本基线为 **v1.0.3**。开发包版本使用 `v1.0.3-dev-<12 位提交 SHA>`。已发布的开发包可在[固定预发布页](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)下载，构建和发布请求见[开发版发布说明](.github/dev-build.md)。
 
 变更记录不再手写在本文档里：一个 tag 对应一组提交，`git log v<旧版本>..v<新版本> --oneline` 就是这一版的更新日志。
 
@@ -83,11 +81,13 @@ src/main/java/elinarcurios/
 │   ├── KeyBindings.java          # 快捷键定义(默认 B)
 │   ├── KeyInputHandler.java      # 快捷键 → OpenBagPacket
 │   ├── BackRenderHandler.java    # ★背部渲染(RenderPlayerEvent,自绘)
-│   ├── model/ModelBackpack.java  # 背上 3D 模型(128×64 UV,随身体旋转)
+│   ├── model/ModelBackpack.java  # 背上 3D 模型(OBJ 外壳与连续肩带,随身体旋转)
 │   └── RenderItemInfinity.java   # K/M/B 大数量渲染(移植自 Avaritiaddons)
 ├── player/
 │   ├── BagProperty.java          # 背上背包的存储(玩家扩展属性,存档持久化)
-│   └── PlayerEventHandler.java   # 属性注册、tick buff、死亡掉落、登录同步
+│   ├── PlayerEventHandler.java   # 属性注册、tick buff、死亡掉落、登录同步
+│   ├── BackpackBuffHandler.java  # 额外配置页药水效果 + 矿灯
+│   └── BackpackHealthHandler.java# ★生命上限(属性修饰符)+ 每 tick 回血
 ├── network/                      # 全部网络消息(服务端权威)
 │   ├── InfiniteBagSlotSync / Click / Confirmation / SyncAllSlots  # 大堆叠同步四件套(移植)
 │   ├── OpenBagPacket             # 打开背包(手持/穿戴)
@@ -115,7 +115,7 @@ src/main/resources/
 │   ├── textures/gui/infiniteBackpack.png   # GUI 背景(复制自 Avaritiaddons,MPL)
 │   ├── textures/items/infiniteBackpack.png # 物品图标(16×16 程序生成)
 │   ├── textures/blocks/peaceTotem.png      # 图腾贴图(16×16 程序生成,十字渲染用)
-│   └── textures/models/dragonBackpack.png  # 背部 Dragon 皮肤(复制自 AB2,LGPL)
+│   └── textures/models/spacetimeBackpack*.png  # 外壳贴图与观察窗动画图集
 ```
 
 根目录:`build.gradle`(GTNHGradle 约定插件)、`gradle.properties`(modId/modGroup 等)、`dependencies.gradle`(空)、`repositories.gradle`(空)、`settings.gradle`(gtnhsettingsconvention 2.0.29)、`LICENSES/`(LGPL-3.0 / MPL-2.0 / MIT 许可证全文与 NOTICE)。
@@ -152,12 +152,8 @@ $env:JAVA_HOME = "F:\AI\toolchain\java\jdk25\jdk-25.0.4+7"
 - 产物:`build\libs\ElinarCurios-v<版本>.jar`(reobf,可玩版);
 - 复制到 `dist\` 即为交付物;
 - 显示名带空格时（如 `v1.0.0 c7`）：构建前加 `$env:VERSION = "v1.0.0 c7"`，tag 仍用无空格的 `v1.0.0c7`。
-- dev 分支构建：commit 后 `$env:VERSION = "v1.0.1-dev-$((git rev-parse --short=12 HEAD))"`，产物形如 `ElinarCurios-v1.0.1-dev-fd3ecfb944ed.jar`；
-- 统一发到固定 dev 页（tag `dev-build`，Pre-release，不抢正式版 Latest）：
-  `Copy-Item "dist\ElinarCurios-v1.0.1-dev-<sha12>.jar" "dist\ElinarCurios-dev-build.jar" -Force`
-  `gh release upload dev-build "dist\ElinarCurios-dev-build.jar" --clobber`
-  `gh release edit dev-build --prerelease --title "Dev Build" --notes "开发版，仅供测试；版本 v1.0.1-dev-<sha12>，commit <sha>，内容 …"`
-  （固定页首次已建：https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build ；tag 停在首次创建 commit，页面说明里写当前版本/commit。）
+- 本地构建开发包时，先提交改动，再设置 `$env:VERSION = "v1.0.3-dev-$((git rev-parse --short=12 HEAD))"`。
+- 构建正式版时，在相应标签上将 `VERSION` 设为标签全名，例如 `v1.0.2`。发布前核对 JAR 文件名与包内 `mcmod.info` 版本一致。
 
 #### 3.2.1 受限环境(DSH sandbox,workspace-write)下构建(2026-09-22 实测可用)
 
@@ -220,7 +216,7 @@ $env:GRADLE_USER_HOME = "D:\Agent\.gradle-home"
 | buff 开关按钮文案 | `lang/*.lang` 的 `button.elinarcurios.buff.nv` | 按钮布局在 `GuiInfiniteBackpack.initGui`(BUFF_KEYS 决定按钮数量) |
 | 穿上/脱下按钮位置 | `GuiInfiniteBackpack.initGui`(0 号按钮坐标) | 当前右上角 (xSize-56, 3) 52×13 |
 | 物品图标 | `textures/items/infiniteBackpack.png`(16×16) | 程序生成的,可替换 |
-| 背部外观 | `textures/models/dragonBackpack.png` + `model/ModelBackpack.java` | UV 布局与 AB 模型一致 |
+| 背部外观 | `textures/models/spacetimeBackpack*.png` + `model/ModelBackpack.java` | 几何在 models/spacetimeBackpack.obj，观察窗每 2 tick 切一帧。修改模型后运行 python tools/make-spacetime-backpack.py（Pillow、NumPy） |
 | 背包中文名/提示 | `lang/zh_CN.lang` | 键见 §5.1 |
 | 死亡掉落行为 | `player/PlayerEventHandler.onPlayerDeath` | 当前:掉落+清除属性 |
 | 禁入维度 | 目前没做(AdventureBackpack 禁了维度 55;如需可加) | — |
@@ -866,6 +862,36 @@ GTNL 的 `ECraftingCPUCluster` 都 `extends CraftingCPUCluster`**、走同一个
 **实现**：`command/GtidExport` + `command/GtidExportHandler`（FML `ServerTickEvent`）；数据源 `gregtech.api.GregTechAPI.METATILEENTITIES`（长度 `Short.MAX_VALUE-1 = 32766`）；每秒 tick 扫 512 个 id，32768 个约 **3.2 秒**，不卡顿；扫描期间不打印任何明细，只在完成时聊天栏给文件绝对路径。再次执行期间只会提示“正在导出”。
 
 **边界**：服务器中途关闭会留下部分文件（没有做停机收尾）；单个 MTE 的名字取值异常不会中断扫描，记进 `note`。**2026-11-16 她实测通过**（命令、CSV、位置均正常）。
+
+### 5.39 无尽背包·巫术免祭坛能量（软联动，dev，2026-11-22，v1.0.2-dev）
+
+- **需求原话**：「如果我让我的无尽背包增加一个特性，就是穿上后，能无视巫术所需的能量，原理上是否可行」；拍板「那就先做方案A，挂一个IPowerSource，按你说的」。
+- **机制**：巫术的全部祭坛功耗都走 `PowerSources.get(...)` → 最近 `IPowerSource`（大锅/水壶/蒸馏塔/纺车/水晶球/火盆/镜子/传送石/仪式）。给穿戴者注册一个玩家随身 `IPowerSource`：`getCurrentPower()=1e9`、`consumePower()` 恒 true、`getRange()=16`、位置=玩家，于是 16 格内的设备把玩家当最近能量源、不扣祭坛。
+- **实现**：`compat/WitcheryPowerCompat`（外层类不引用任何巫术类型，巫术类型全在私有 `Impl` 里，未装巫术时即使被加载也不会解析巫术类）；`PlayerEventHandler#onPlayerTick` 在 `Loader.isModLoaded("witchery")` 守卫内每 tick `update(player, worn && Config.witcheryFreeAltarPower)`；logout / 死亡 clone 移除；停服清理放在 `ElinarCurios#serverStopping` 的 `@Mod.EventHandler`（`FMLServerStoppingEvent` 不是 `Event`，写成 `@SubscribeEvent` 会在 preInit 注册监听器时直接崩）；配置 `witcheryFreeAltarPower`（默认 true）；物品 tooltip 仅在巫术存在且配置开启时显示。
+- **边界**：①未安装巫术 → 分支不进入，功能自动停用；②方案 A 不保证绝对优先：真祭坛比玩家离设备更近时，巫术仍选祭坛并扣它的电，要“永不扣祭坛”需后续 mixin `PowerSources.get` 把随身源排到第一位；③玩家离开 16 格 / 无人值守时失效；④多人服上，站在别人设备旁也会替对方供能；⑤大锅仪式的反噬风险（圈/risk）与能量无关，照旧。
+- **验收**：穿着背包站在大锅旁（先不放祭坛）完整走一次幸运液滴仪式（约 10.5 s 出锅）；再看“有祭坛且祭坛比玩家更近”时是否扣电；不装巫术时游戏行为与以前完全一致。
+
+### 5.40 无尽背包·自定义生命上限与每 tick 回血（dev，2026-11-28）
+
+**需求原话**：「我现在想简化一下我的无尽背包效果 去掉生命恢复、生命提升、光合作用 改为可调的生命提升和生命恢复（这两个不是buff）一个是自定义的生命增加值（0-65535）第二个是自定义的生命恢复，每tick恢复多少血量（1-64），这个满血停止」；并要求研究「哪种生命提升跨维度一瞬间仍生效」。
+
+**研究结论（为什么 Spice of Life 稳、匠魂不稳）**：
+- Spice of Life 2.2.12-carrot：`MaxHealthHandler.updateFoodHPModifier` 用固定 UUID `f88d6ac1-4193-4ff0-85f5-f0357fe89d17` 给 `maxHealth` 加 `AttributeModifier(op=0)`；`FoodTracker#onPlayerChangedDimension` 会调 `syncFoodHistory` → 再无条件 remove+apply 一次。重新 apply 会把该属性标记为 dirty，下一 tick `EntityTrackerEntry` 才发 `S20PacketEntityProperties` 给客户端。
+- 匠魂心之容器：`ArmorExtended#recalculateHealth` 只在 `bonusHP - stats.bonusHealth != 0` 时才 remove/apply；`TPlayerHandler` 只在登录/重生 recalculate，没有 `PlayerChangedDimensionEvent`。1.7.10 改维度时服务端 `EntityPlayerMP` 不重建（属性还在），但客户端 `Minecraft#setDimensionAndSpawnPlayer` 会新建 `EntityPlayerSP`（属性全丢）；服务端没有 dirty 属性 → 不补发 S20 → 客户端血条先回到 20，等下一次别的属性变化才恢复。这对应「跨维度一瞬间被刷掉、过一会才回来」。
+- 更稳做法：固定 UUID + 维度变化/登录/重生时**无条件重挂一次**（同 SoL），每 tick 兜底检查；客户端不需要等别的属性变化。
+
+**实现**：
+- `BagSettings` 第 2 页：删除旧 ID 12 生命恢复、13 生命提升、20 光合作用，新增 `healthBonus`（0-65535，额外最大生命）与 `healthRegen`（0-64 HP/tick，0=关）；其余 buff 的 NBT 键不变，老背包按字符串键读取，不需要迁移（旧的三个键被忽略）。
+- 实现：`BackpackHealthHandler`（固定 UUID 的 `maxHealth` 修饰符 + 每 tick 回血）、`BackpackBuffHandler`（刷新点 + 旧 buff 清理）、`GuiInfiniteBackpack`（数值点击输入）；`EntityJoinWorldEvent` 作为通用补发入口。
+- `BackpackHealthHandler`：在 `SharedMonsterAttributes.maxHealth` 上加固定 UUID 的 `AttributeModifier(op=0)`；每 tick 确保存在/数值正确；`healthRegen` 直接 `setHealth(min(max, health+amount))`，满血停止。装备/卸下/改数值即时生效；卸下时移除修饰符并把当前血量夹到新上限。
+- 刷新点：`PlayerChangedDimensionEvent`、`PlayerRespawnEvent`、`PlayerLoggedInEvent` 以及 `EntityJoinWorldEvent`（覆盖自定义传送/重新加世界的路径）调 `resync`；`resync` 会**直接补发一次 `S20PacketEntityProperties`**，不等 tracker 下一 tick，同时保留了 dirty 标记做兜底；每 tick 的 `update` 再检查一次修饰符是否存在/数值是否正确。
+- GUI：第 2 页 10 行；黄色数值可点击直接输入（65535 用 +/- 不现实），保留 +/- 做微调。只对**穿戴中的背包**生效；编辑物品栏里的背包不会立刻加血，穿上后下一 tick 生效。
+
+**边界/已知**：
+- 生命上限增加时不按比例补当前血量（与原版 Health Boost / 匠魂心容器一致）；调低上限会把当前血量夹到新上限。
+- 65535 不会把匠魂 `HealthBarRenderer` 的循环撑爆（它只画最后两排 `health/20` 的额外心），但那两排心只代表最后 40 HP 左右的窗口，不代表完整上限；大数值以 Better HUD 的数字读数为准。
+- 旧版三个药水效果在升级后不再刷新，最长 60 tick 内自然结束。
+- 未做实机验证（本轮只编译通过）；验收：跨维度看血条是否还满、退出重进、死亡重生、穿上/脱下、把两项设为 0/64/65535、满血时不再回血。
 
 ## 6. 集成到整合包
 
