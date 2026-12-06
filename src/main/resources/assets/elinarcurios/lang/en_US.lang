@@ -283,3 +283,8 @@ elinarcurios.clear.blocked=The Infinite Backpack protects this player's inventor
 
 # ---- Chaos Origin (2026-11-29: 9 dragon eggs -> 1, all aspects x256, LES only) ----
 item.chaosOrigin.name=Chaos Origin
+
+item.elinarcurios.latex_cat_suit_helmet.name=Blueberry Latex Cat Battle Suit Helmet
+item.elinarcurios.latex_cat_suit_chestplate.name=Blueberry Latex Cat Battle Suit Jacket
+item.elinarcurios.latex_cat_suit_leggings.name=Blueberry Latex Cat Battle Suit Leggings
+item.elinarcurios.latex_cat_suit_boots.name=Blueberry Latex Cat Battle Suit Boots

@@ -1,6 +1,7 @@
 package elinarcurios.client;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 
 import org.lwjgl.opengl.GL11;
@@ -11,6 +12,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import elinarcurios.client.model.ModelBackpack;
 import elinarcurios.util.BagUtils;
+import elinarcurios.item.ItemLatexCatSuit;
 
 /** Renders the Infinite Backpack whenever it is equipped in the back slot. */
 @SideOnly(Side.CLIENT)
@@ -36,11 +38,13 @@ public class BackRenderHandler {
                 GL11.glEnable(GL11.GL_BLEND);
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             }
+            ItemStack chest = player.getCurrentArmor(2);
             MODEL.renderWorn(
                 event.renderer.modelBipedMain.bipedBody,
                 0.0625F,
                 player.worldObj.getTotalWorldTime(),
-                player.getCurrentArmor(2) != null || player.getCurrentArmor(3) != null);
+                chest != null || player.getCurrentArmor(3) != null,
+                chest != null && chest.getItem() instanceof ItemLatexCatSuit);
         } finally {
             GL11.glPopAttrib();
         }

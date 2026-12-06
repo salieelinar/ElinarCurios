@@ -5,6 +5,7 @@
   "refmap": "mixins.elinarcurios.refmap.json",
   "compatibilityLevel": "JAVA_8",
   "target": "@env(DEFAULT)",
+  "client": ["MixinLatexSuitPlayerSkin"],
   "mixins": [
     "MixinEntityAITarget",
     "MixinWorldClosestVulnerablePlayer",
