@@ -110,6 +110,7 @@ public final class ModelCatSuit extends ModelBiped {
 
     /** Render indexed geometry in the armor pass, outside vanilla display-list compilation. */
     private static final class FittedPart {
+
         final ModelRenderer joint;
         final ResourceLocation file;
         final boolean visor;

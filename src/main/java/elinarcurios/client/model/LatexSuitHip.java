@@ -16,7 +16,9 @@ import elinarcurios.common.Reference;
 /** Continuous hip weights across the two moving thighs, zipper and fixed waist. */
 final class LatexSuitHip {
 
-    private static final ResourceLocation FILE = new ResourceLocation(Reference.MOD_ID, "models/latex_cat_suit/Pelvis.mesh.gz");
+    private static final ResourceLocation FILE = new ResourceLocation(
+        Reference.MOD_ID,
+        "models/latex_cat_suit/Pelvis.mesh.gz");
     private final IntBuffer indices;
     private final FloatBuffer uv;
     private final FloatBuffer positions;
@@ -65,12 +67,18 @@ final class LatexSuitHip {
         float cx = (float) Math.cos(p.rotateAngleX), sx = (float) Math.sin(p.rotateAngleX);
         float cy = (float) Math.cos(p.rotateAngleY), sy = (float) Math.sin(p.rotateAngleY);
         float cz = (float) Math.cos(p.rotateAngleZ), sz = (float) Math.sin(p.rotateAngleZ);
-        pose[i] = cz * cy; pose[i+1] = cz * sy * sx - sz * cx; pose[i+2] = cz * sy * cx + sz * sx;
-        pose[i+4] = sz * cy; pose[i+5] = sz * sy * sx + cz * cx; pose[i+6] = sz * sy * cx - cz * sx;
-        pose[i+8] = -sy; pose[i+9] = cy * sx; pose[i+10] = cy * cx;
-        pose[i+3] = p.rotationPointX + p.offsetX / scale - pose[i] * bindX - pose[i+1] * bindY;
-        pose[i+7] = p.rotationPointY + p.offsetY / scale - pose[i+4] * bindX - pose[i+5] * bindY;
-        pose[i+11] = p.rotationPointZ + p.offsetZ / scale - pose[i+8] * bindX - pose[i+9] * bindY;
+        pose[i] = cz * cy;
+        pose[i + 1] = cz * sy * sx - sz * cx;
+        pose[i + 2] = cz * sy * cx + sz * sx;
+        pose[i + 4] = sz * cy;
+        pose[i + 5] = sz * sy * sx + cz * cx;
+        pose[i + 6] = sz * sy * cx - cz * sx;
+        pose[i + 8] = -sy;
+        pose[i + 9] = cy * sx;
+        pose[i + 10] = cy * cx;
+        pose[i + 3] = p.rotationPointX + p.offsetX / scale - pose[i] * bindX - pose[i + 1] * bindY;
+        pose[i + 7] = p.rotationPointY + p.offsetY / scale - pose[i + 4] * bindX - pose[i + 5] * bindY;
+        pose[i + 11] = p.rotationPointZ + p.offsetZ / scale - pose[i + 8] * bindX - pose[i + 9] * bindY;
     }
 
     private void update(ModelBiped biped, float scale) {
@@ -79,18 +87,25 @@ final class LatexSuitHip {
         joint(24, biped.bipedRightLeg, -1.9f, 12, scale);
         if (Arrays.equals(pose, lastPose)) return;
         for (int i = 0, j = 0; i < rest.length; i += 8) {
-            float left = rest[i+6], right = rest[i+7], body = 1 - left - right;
+            float left = rest[i + 6], right = rest[i + 7], body = 1 - left - right;
             for (int k = 0; k < 12; k += 4, j++) {
-                float a = body * pose[k] + left * pose[k+12] + right * pose[k+24];
-                float b = body * pose[k+1] + left * pose[k+13] + right * pose[k+25];
-                float c = body * pose[k+2] + left * pose[k+14] + right * pose[k+26];
-                positionData[j] = a * rest[i] + b * rest[i+1] + c * rest[i+2]
-                    + body * pose[k+3] + left * pose[k+15] + right * pose[k+27];
-                normalData[j] = a * rest[i+3] + b * rest[i+4] + c * rest[i+5];
+                float a = body * pose[k] + left * pose[k + 12] + right * pose[k + 24];
+                float b = body * pose[k + 1] + left * pose[k + 13] + right * pose[k + 25];
+                float c = body * pose[k + 2] + left * pose[k + 14] + right * pose[k + 26];
+                positionData[j] = a * rest[i] + b * rest[i + 1]
+                    + c * rest[i + 2]
+                    + body * pose[k + 3]
+                    + left * pose[k + 15]
+                    + right * pose[k + 27];
+                normalData[j] = a * rest[i + 3] + b * rest[i + 4] + c * rest[i + 5];
             }
         }
-        positions.clear(); positions.put(positionData).flip();
-        normals.clear(); normals.put(normalData).flip();
+        positions.clear();
+        positions.put(positionData)
+            .flip();
+        normals.clear();
+        normals.put(normalData)
+            .flip();
         System.arraycopy(pose, 0, lastPose, 0, pose.length);
     }
 

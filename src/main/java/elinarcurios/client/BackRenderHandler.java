@@ -11,8 +11,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import elinarcurios.client.model.ModelBackpack;
-import elinarcurios.util.BagUtils;
 import elinarcurios.item.ItemLatexCatSuit;
+import elinarcurios.util.BagUtils;
 
 /** Renders the Infinite Backpack whenever it is equipped in the back slot. */
 @SideOnly(Side.CLIENT)

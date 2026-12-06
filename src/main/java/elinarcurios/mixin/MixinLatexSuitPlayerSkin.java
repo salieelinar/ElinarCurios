@@ -71,7 +71,11 @@ public abstract class MixinLatexSuitPlayerSkin {
         // Define the cut in the rotating joint's local coordinates, then draw the original skin UVs.
         double sign = upper ? 1 : -1;
         elinarcurios$plane.clear();
-        elinarcurios$plane.put(0).put(sign).put(0).put(-sign * cut * scale).flip();
+        elinarcurios$plane.put(0)
+            .put(sign)
+            .put(0)
+            .put(-sign * cut * scale)
+            .flip();
         GL11.glPushAttrib(GL11.GL_TRANSFORM_BIT | GL11.GL_ENABLE_BIT);
         try {
             GL11.glPushMatrix();

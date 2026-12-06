@@ -32,18 +32,25 @@ final class WearableMesh {
 
     static WearableMesh load(ResourceLocation file) {
         try {
-            IResource resource = Minecraft.getMinecraft().getResourceManager().getResource(file);
-            try (DataInputStream in = new DataInputStream(new BufferedInputStream(
-                new GZIPInputStream(resource.getInputStream()), 65536))) {
+            IResource resource = Minecraft.getMinecraft()
+                .getResourceManager()
+                .getResource(file);
+            try (DataInputStream in = new DataInputStream(
+                new BufferedInputStream(new GZIPInputStream(resource.getInputStream()), 65536))) {
                 int tag = in.readInt();
                 if (tag != MAGIC) return readLegacy(in, tag);
                 int vertexCount = in.readInt();
                 int corners = Math.multiplyExact(in.readInt(), 3);
                 WearableMesh mesh = new WearableMesh(vertexCount, corners);
                 for (int i = 0; i < vertexCount; i++) {
-                    mesh.positions.put(in.readFloat()).put(in.readFloat()).put(in.readFloat());
-                    mesh.normals.put(in.readFloat()).put(in.readFloat()).put(in.readFloat());
-                    mesh.uv.put(in.readFloat()).put(in.readFloat());
+                    mesh.positions.put(in.readFloat())
+                        .put(in.readFloat())
+                        .put(in.readFloat());
+                    mesh.normals.put(in.readFloat())
+                        .put(in.readFloat())
+                        .put(in.readFloat());
+                    mesh.uv.put(in.readFloat())
+                        .put(in.readFloat());
                 }
                 for (int i = 0; i < corners; i++) {
                     int index = in.readInt();
@@ -63,9 +70,14 @@ final class WearableMesh {
         int corners = Math.multiplyExact(triangles, 3);
         WearableMesh mesh = new WearableMesh(corners, corners);
         for (int i = 0; i < corners; i++) {
-            mesh.positions.put(in.readShort() / 1024f).put(in.readShort() / 1024f).put(in.readShort() / 1024f);
-            mesh.normals.put(in.readByte() / 127f).put(in.readByte() / 127f).put(in.readByte() / 127f);
-            mesh.uv.put(in.readUnsignedByte() / 256f).put(in.readUnsignedByte() / 256f);
+            mesh.positions.put(in.readShort() / 1024f)
+                .put(in.readShort() / 1024f)
+                .put(in.readShort() / 1024f);
+            mesh.normals.put(in.readByte() / 127f)
+                .put(in.readByte() / 127f)
+                .put(in.readByte() / 127f);
+            mesh.uv.put(in.readUnsignedByte() / 256f)
+                .put(in.readUnsignedByte() / 256f);
             mesh.indices.put(i);
         }
         return mesh.ready();

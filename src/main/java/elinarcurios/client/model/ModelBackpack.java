@@ -82,8 +82,10 @@ public final class ModelBackpack {
 
             Minecraft.getMinecraft().renderEngine.bindTexture(SHELL);
             if (fitted) {
-                if (fittedShell == null) fittedShell = WearableMesh.load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/shell.mesh.gz"));
-                if (fittedGlass == null) fittedGlass = WearableMesh.load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/window.mesh.gz"));
+                if (fittedShell == null) fittedShell = WearableMesh
+                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/shell.mesh.gz"));
+                if (fittedGlass == null) fittedGlass = WearableMesh
+                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/window.mesh.gz"));
                 GL11.glScalef(scale, scale, scale);
                 fittedShell.draw(false);
                 renderWindow(1, worldTicks, fittedGlass);
