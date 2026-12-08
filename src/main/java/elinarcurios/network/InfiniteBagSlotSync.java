@@ -47,8 +47,9 @@ public final class InfiniteBagSlotSync implements IMessage {
 
         @Override
         public IMessage onMessage(final InfiniteBagSlotSync message, final MessageContext ctx) {
+            if (!ctx.side.isClient()) return null;
             final EntityPlayer entityPlayer = ElinarCurios.proxy.getEntityPlayerFromContext(ctx);
-            if (entityPlayer.openContainer instanceof ContainerMultiPage)
+            if (entityPlayer != null && entityPlayer.openContainer instanceof ContainerMultiPage)
                 ((ContainerMultiPage) entityPlayer.openContainer)
                     .syncData(message.itemStack, message.slot, message.stackSize);
             return null;

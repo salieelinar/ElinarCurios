@@ -81,7 +81,7 @@ public final class InventoryInfiniteBackpack implements IInventory {
     @Override
     public ItemStack decrStackSize(final int slot, final int howMany) {
         final ItemStack slotStack = contents[slot];
-        if (slotStack != null) {
+        if (slotStack != null && slotStack.stackSize > 0 && howMany > 0) {
             final int quantity = MathHelper
                 .clamp_int(MathHelper.clamp_int(howMany, 1, slotStack.getMaxStackSize()), 1, slotStack.stackSize);
             final ItemStack newStack = slotStack.copy();
@@ -104,13 +104,12 @@ public final class InventoryInfiniteBackpack implements IInventory {
      */
     @Override
     public void setInventorySlotContents(final int slot, final ItemStack itemStack) {
-        if (itemStack == null) {
+        if (itemStack == null || itemStack.stackSize <= 0) {
             contents[slot] = null;
             markDirty();
             return;
         }
         final int perfectSlot = findSlotFor(itemStack);
-        if (itemStack.stackSize < 0) return;
         final ItemStack slotStack = contents[slot];
         if (isSameItem(slotStack, itemStack)) {
             int tmp = itemStack.stackSize;
@@ -216,7 +215,6 @@ public final class InventoryInfiniteBackpack implements IInventory {
         if (containerStack == null || !containerStack.hasTagCompound()) return;
         final NBTTagCompound root = containerStack.getTagCompound()
             .getCompoundTag(ItemInfiniteBackpack.TAG_ROOT);
-        migrateLegacyFormat(root);
         if (!root.hasKey(ItemInfiniteBackpack.TAG_PAGES, NBT.TAG_COMPOUND)) return;
         final NBTTagCompound pageTag = getPageTag(root);
         if (!pageTag.hasKey(ItemInfiniteBackpack.TAG_INVENTORY, NBT.TAG_LIST)) return;
@@ -227,21 +225,6 @@ public final class InventoryInfiniteBackpack implements IInventory {
             if (slot >= 0 && slot < contents.length) {
                 contents[slot] = readItemStackFromNbt(slotCompound);
             }
-        }
-    }
-
-    /**
-     * Pre-pages backpacks stored their inventory directly in the root tag; move it into
-     * page 0 so old saves keep their items.
-     */
-    private void migrateLegacyFormat(final NBTTagCompound root) {
-        if (root.hasKey(ItemInfiniteBackpack.TAG_INVENTORY, NBT.TAG_LIST)
-            && !root.hasKey(ItemInfiniteBackpack.TAG_PAGES, NBT.TAG_COMPOUND)) {
-            final NBTTagList legacy = root.getTagList(ItemInfiniteBackpack.TAG_INVENTORY, NBT.TAG_COMPOUND);
-            root.setTag(ItemInfiniteBackpack.TAG_PAGES, new NBTTagCompound());
-            root.getCompoundTag(ItemInfiniteBackpack.TAG_PAGES)
-                .setTag(Integer.toString(0), legacy);
-            root.removeTag(ItemInfiniteBackpack.TAG_INVENTORY);
         }
     }
 
@@ -272,7 +255,7 @@ public final class InventoryInfiniteBackpack implements IInventory {
         }
         itemStack.stackSize = nbtTagCompound.getInteger("intCount");
         if (nbtTagCompound.hasKey("tag")) itemStack.setTagCompound(nbtTagCompound.getCompoundTag("tag"));
-        return itemStack;
+        return itemStack.stackSize > 0 ? itemStack : null;
     }
 
     private static NBTTagCompound writeItemStackToNbt(@Nonnull final NBTTagCompound nbtTagCompound,

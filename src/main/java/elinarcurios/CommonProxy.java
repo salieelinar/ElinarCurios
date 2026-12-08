@@ -34,6 +34,7 @@ import elinarcurios.item.ItemWirelessBattery;
 import elinarcurios.machine.ElinarChunkManager;
 import elinarcurios.machine.ElinarMachines;
 import elinarcurios.meout.MEOutputFlushHandler;
+import elinarcurios.network.BagAppearancePacket;
 import elinarcurios.network.BagOverlayBuffPacket;
 import elinarcurios.network.BagOverlayClickPacket;
 import elinarcurios.network.BagOverlayPagePacket;
@@ -221,32 +222,14 @@ public class CommonProxy {
             .bus()
             .register(new elinarcurios.command.GtidExportHandler());
 
-        final int[] ids = { 0 };
+        // Preserve the existing wire IDs, including the bidirectional confirmation reply.
         final SimpleNetworkWrapper net = ElinarCurios.networkWrapper;
-        net.registerMessage(InfiniteBagSlotSync.Handler.class, InfiniteBagSlotSync.class, ids[0]++, Side.SERVER);
-        net.registerMessage(InfiniteBagSlotSync.Handler.class, InfiniteBagSlotSync.class, ids[0]++, Side.CLIENT);
-        net.registerMessage(InfiniteBagClick.Handler.class, InfiniteBagClick.class, ids[0]++, Side.SERVER);
-        net.registerMessage(InfiniteBagClick.Handler.class, InfiniteBagClick.class, ids[0]++, Side.CLIENT);
-        net.registerMessage(
-            InfiniteBagConfirmation.Handler.class,
-            InfiniteBagConfirmation.class,
-            ids[0]++,
-            Side.SERVER);
-        net.registerMessage(
-            InfiniteBagConfirmation.Handler.class,
-            InfiniteBagConfirmation.class,
-            ids[0]++,
-            Side.CLIENT);
-        net.registerMessage(
-            InfiniteBagSyncAllSlots.Handler.class,
-            InfiniteBagSyncAllSlots.class,
-            ids[0]++,
-            Side.SERVER);
-        net.registerMessage(
-            InfiniteBagSyncAllSlots.Handler.class,
-            InfiniteBagSyncAllSlots.class,
-            ids[0]++,
-            Side.CLIENT);
+        net.registerMessage(InfiniteBagSlotSync.Handler.class, InfiniteBagSlotSync.class, 1, Side.CLIENT);
+        net.registerMessage(InfiniteBagClick.Handler.class, InfiniteBagClick.class, 3, Side.SERVER);
+        net.registerMessage(InfiniteBagConfirmation.Handler.class, InfiniteBagConfirmation.class, 4, Side.SERVER);
+        net.registerMessage(InfiniteBagConfirmation.Handler.class, InfiniteBagConfirmation.class, 5, Side.CLIENT);
+        net.registerMessage(InfiniteBagSyncAllSlots.Handler.class, InfiniteBagSyncAllSlots.class, 7, Side.CLIENT);
+        final int[] ids = { 8 };
         net.registerMessage(OpenBagPacket.class, OpenBagPacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(EquipUnequipBagPacket.class, EquipUnequipBagPacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(SyncBagPacket.class, SyncBagPacket.Message.class, ids[0]++, Side.CLIENT);
@@ -290,7 +273,10 @@ public class CommonProxy {
         net.registerMessage(BagOverlayPagePacket.class, BagOverlayPagePacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(BagOverlayBuffPacket.class, BagOverlayBuffPacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(BagOverlaySyncPacket.Handler.class, BagOverlaySyncPacket.class, ids[0]++, Side.CLIENT);
+        net.registerMessage(BagAppearancePacket.Handler.class, BagAppearancePacket.class, ids[0]++, Side.CLIENT);
     }
+
+    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, boolean worn) {}
 
     public void init() {
         // 天玄·虚空电池合成表(2026-09-03 起可合成);其余 mod 物品仍无配方,

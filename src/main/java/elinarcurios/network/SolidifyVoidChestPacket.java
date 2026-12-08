@@ -23,6 +23,7 @@ public class SolidifyVoidChestPacket implements IMessageHandler<SolidifyVoidChes
             if (player == null || player.isDead) return null;
             if (!(player.openContainer instanceof ContainerEternalChest)) return null;
             final ContainerEternalChest container = (ContainerEternalChest) player.openContainer;
+            if (!container.canInteractWith(player)) return null;
             if (!(container.chest instanceof TileEntityVoidChest)) return null;
             ((TileEntityVoidChest) container.chest).solidify();
             container.refreshAndResyncAll();

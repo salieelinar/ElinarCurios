@@ -135,12 +135,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (aTick % 100L == 0L) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(
-                    true,
-                    BeamVoidLink.pack(
-                        aBaseMetaTileEntity.getXCoord(),
-                        aBaseMetaTileEntity.getYCoord(),
-                        aBaseMetaTileEntity.getZCoord()));
+                storage.registerHatch(true, aBaseMetaTileEntity);
             }
         }
 
@@ -153,12 +148,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
                 final MTEBeamVoidStorage storage = findStorage();
                 if (storage != null) {
                     final long added = storage.addParticles(info.getParticleId(), info.getRate());
-                    storage.registerHatch(
-                        true,
-                        BeamVoidLink.pack(
-                            aBaseMetaTileEntity.getXCoord(),
-                            aBaseMetaTileEntity.getYCoord(),
-                            aBaseMetaTileEntity.getZCoord()));
+                    storage.registerHatch(true, aBaseMetaTileEntity);
                     lastParticleId = info.getParticleId();
                     lastRate = info.getRate();
                     lastEnergy = info.getEnergy();
@@ -256,7 +246,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(true, base);
             }
             base.markDirty();
         }
@@ -274,7 +264,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(true, base);
             }
             base.markDirty();
         }
@@ -285,7 +275,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.unregisterHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.unregisterHatch(true, base);
             }
             base.markDirty();
         }

@@ -117,8 +117,7 @@ public class ItemInfiniteBackpack extends Item {
             }
             return total;
         }
-        // legacy single-page format
-        return getUsedSlots(stack);
+        return 0;
     }
 
     /** Count of occupied storage slots of the current page, for tooltip display. */
@@ -135,10 +134,7 @@ public class ItemInfiniteBackpack extends Item {
             }
             return 0;
         }
-        // legacy single-page format
-        if (!root.hasKey(TAG_INVENTORY, NBT.TAG_LIST)) return 0;
-        return root.getTagList(TAG_INVENTORY, NBT.TAG_COMPOUND)
-            .tagCount();
+        return 0;
     }
 
     /** Buff state, falling back to {@link #BUFF_DEFAULTS} when the bag has no explicit flag. */

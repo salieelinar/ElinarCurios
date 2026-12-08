@@ -1,15 +1,18 @@
 package elinarcurios.command;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.command.ICommand;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 
+import cpw.mods.fml.common.FMLLog;
 import elinarcurios.Config;
 import elinarcurios.machine.MTEComprehensiveMiningPlant;
 import elinarcurios.machine.MinerRegistry;
@@ -17,19 +20,10 @@ import elinarcurios.meout.MEOutputFlushHandler;
 import elinarcurios.util.DimensionNames;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
-/**
- * {@code /Elinar} —— 综合采掘工厂的命令行入口。
- *
- * <ul>
- * <li>{@code /Elinar infiore}：列出所有（已加载的）综合采掘工厂：维度（中文名）+ 坐标 + 当前并行；</li>
- * <li>{@code /Elinar setore <流体并行> <矿石并行>}：批量改并行，带范围检测，改完立即生效；</li>
- * <li>{@code /Elinar setore mod1|mod2|mod3}：批量切换产出模式（实时 / 汇集 / 结算），并把该档写成新机器的默认档；</li>
- * <li>{@code /Elinar help}：命令格式提示。</li>
- * </ul>
- */
+/** Commands for personal wireless-network mining plants and server administration. */
 public class CommandElinar implements ICommand {
 
-    private static final String USAGE = "/Elinar <infiore|setore|meflush|idmigrate|idcheck|gtid|help>";
+    private static final String USAGE = "/Elinar <infiore|setore|global|meflush|idmigrate|idcheck|gtid|help>";
 
     @Override
     public String getCommandName() {
@@ -54,14 +48,31 @@ public class CommandElinar implements ICommand {
             return;
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
+        if ("help".equals(sub) || "?".equals(sub)) {
+            sendHelp(sender);
+            return;
+        }
+        boolean global = !(sender instanceof EntityPlayer);
+        if ("global".equals(sub)) {
+            if (args.length < 2) {
+                if (!requireAdmin(sender)) return;
+                sendHelp(sender);
+                return;
+            }
+            global = true;
+            args = Arrays.copyOfRange(args, 1, args.length);
+            sub = args[0].toLowerCase(Locale.ROOT);
+        }
+        if (global && !requireAdmin(sender)) return;
         if ("infiore".equals(sub) || "info".equals(sub)) {
-            listMiners(sender);
+            listMiners(sender, global);
             return;
         }
         if ("setore".equals(sub)) {
-            setOre(sender, args);
+            setOre(sender, args, global);
             return;
         }
+        if (!global && !requireAdmin(sender)) return;
         if ("meflush".equals(sub)) {
             meFlushStatus(sender);
             return;
@@ -78,10 +89,6 @@ public class CommandElinar implements ICommand {
             GtidExport.start(sender);
             return;
         }
-        if ("help".equals(sub) || "?".equals(sub)) {
-            sendHelp(sender);
-            return;
-        }
         send(sender, EnumChatFormatting.RED + "未知子命令：" + args[0]);
         sendHelp(sender);
     }
@@ -90,8 +97,20 @@ public class CommandElinar implements ICommand {
     // /Elinar infiore
     // ------------------------------------------------------------------
 
-    private void listMiners(ICommandSender sender) {
+    private boolean requireAdmin(ICommandSender sender) {
+        if (sender.canCommandSenderUseCommand(2, getCommandName())) return true;
+        send(sender, EnumChatFormatting.RED + "此全服操作需要管理员权限。");
+        return false;
+    }
+
+    private List<MTEComprehensiveMiningPlant> accessibleMiners(ICommandSender sender, boolean global) {
         List<MTEComprehensiveMiningPlant> miners = MinerRegistry.snapshot();
+        if (!global) miners.removeIf(miner -> !miner.ownsPowerNetwork((EntityPlayer) sender));
+        return miners;
+    }
+
+    private void listMiners(ICommandSender sender, boolean global) {
+        List<MTEComprehensiveMiningPlant> miners = accessibleMiners(sender, global);
         if (miners.isEmpty()) {
             send(sender, EnumChatFormatting.GRAY + "综合采掘工厂：无（只统计已加载区块里的机器）");
             return;
@@ -101,7 +120,7 @@ public class CommandElinar implements ICommand {
             String line = describe(miner);
             if (line == null) continue;
             // 同时落日志：出问题时崩溃报告/日志里能直接对账
-            System.out.println(line);
+            FMLLog.info("[ElinarCurios] %s", line);
             send(sender, line);
         }
     }
@@ -132,11 +151,11 @@ public class CommandElinar implements ICommand {
     // /Elinar setore <流体并行> <矿石并行>
     // ------------------------------------------------------------------
 
-    private void setOre(ICommandSender sender, String[] args) {
+    private void setOre(ICommandSender sender, String[] args, boolean global) {
         // /Elinar setore mod1|mod2|mod3 —— 三个产出模式的全局切换（不是并行数值）。
         Integer mode = args.length >= 2 ? parseMode(args[1]) : null;
         if (mode != null) {
-            setMode(sender, mode);
+            setMode(sender, mode, global);
             return;
         }
         if (args.length < 3) {
@@ -193,7 +212,7 @@ public class CommandElinar implements ICommand {
             return;
         }
 
-        List<MTEComprehensiveMiningPlant> miners = MinerRegistry.snapshot();
+        List<MTEComprehensiveMiningPlant> miners = accessibleMiners(sender, global);
         if (miners.isEmpty()) {
             send(sender, EnumChatFormatting.GRAY + "没有检测到综合采掘工厂（只统计已加载区块里的机器）");
             return;
@@ -261,17 +280,11 @@ public class CommandElinar implements ICommand {
      * 批量切换产出模式：把所有（已加载的）综合采掘工厂切到该档，并把该档写回 cfg 当作
      * 之后新放置机器的默认档。
      */
-    private void setMode(ICommandSender sender, int mode) {
-        Config.setInfMinerMode(mode);
-        List<MTEComprehensiveMiningPlant> miners = MinerRegistry.snapshot();
+    private void setMode(ICommandSender sender, int mode, boolean global) {
+        if (global) Config.setInfMinerMode(mode);
+        List<MTEComprehensiveMiningPlant> miners = accessibleMiners(sender, global);
         if (miners.isEmpty()) {
-            send(
-                sender,
-                EnumChatFormatting.GREEN + "默认产出模式已改为 "
-                    + modeToken(mode)
-                    + "（"
-                    + modeSummary(mode)
-                    + "）；当前没有检测到综合采掘工厂（只统计已加载区块里的机器），之后新放的机器会用这个档位");
+            send(sender, global ? "全服新矿厂的默认模式已改为 " + modeToken(mode) + "。当前没有已加载的矿厂。" : "当前没有属于你电网的已加载矿厂。");
             return;
         }
         for (MTEComprehensiveMiningPlant miner : miners) {
@@ -285,7 +298,7 @@ public class CommandElinar implements ICommand {
                 + modeToken(mode)
                 + "（"
                 + modeSummary(mode)
-                + "），立即生效，无需开关机；该档已写回 config 作为新机器的默认档");
+                + (global ? "），已设为全服新矿厂默认模式。" : "），已对你电网的矿厂生效。"));
         for (MTEComprehensiveMiningPlant miner : miners) {
             String line = describe(miner);
             if (line != null) send(sender, line);
@@ -377,7 +390,7 @@ public class CommandElinar implements ICommand {
 
     private void sendHelp(ICommandSender sender) {
         send(sender, EnumChatFormatting.GOLD + "===== ElinarCurios 命令 =====");
-        send(sender, EnumChatFormatting.YELLOW + "/Elinar infiore" + EnumChatFormatting.GRAY + " —— 查询所有综合采掘工厂");
+        send(sender, EnumChatFormatting.YELLOW + "/Elinar infiore" + EnumChatFormatting.GRAY + " —— 查询自己电网已加载的矿厂");
         send(sender, EnumChatFormatting.DARK_GRAY + "  维度（中文名）+ 坐标 + 当前并行");
         send(
             sender,
@@ -396,7 +409,13 @@ public class CommandElinar implements ICommand {
             sender,
             EnumChatFormatting.YELLOW + "/Elinar setore mod1|mod2|mod3" + EnumChatFormatting.GRAY + " —— 批量切产出模式");
         send(sender, EnumChatFormatting.DARK_GRAY + "  mod1 实时（每秒倒）/ mod2 汇集（每 N 秒倒）/ mod3 结算（每 N 秒算一次）");
-        send(sender, EnumChatFormatting.DARK_GRAY + "  立即生效；并把该档写回 config 作为新机器的默认档");
+        send(sender, EnumChatFormatting.DARK_GRAY + "  立即对自己电网的矿厂生效。");
+        if (!sender.canCommandSenderUseCommand(2, getCommandName())) return;
+        send(
+            sender,
+            EnumChatFormatting.YELLOW + "/Elinar global infiore|setore …"
+                + EnumChatFormatting.GRAY
+                + " —— 管理全服已加载的矿厂。global setore mod1|mod2|mod3 同时设置新矿厂默认值。");
         send(sender, EnumChatFormatting.YELLOW + "/Elinar meflush" + EnumChatFormatting.GRAY + " —— 查看 ME 输出快刷状态");
         send(sender, EnumChatFormatting.DARK_GRAY + "  玩家下单期间，输出总线(ME)/输出仓(ME) 改为每 tick 刷，停机 5 秒后恢复 2 秒");
         send(sender, EnumChatFormatting.YELLOW + "/Elinar idmigrate" + EnumChatFormatting.GRAY + " —— 修正旧号机器物品");
@@ -422,7 +441,7 @@ public class CommandElinar implements ICommand {
 
     @Override
     public boolean canCommandSenderUseCommand(ICommandSender sender) {
-        return true;
+        return sender instanceof EntityPlayer || sender.canCommandSenderUseCommand(2, getCommandName());
     }
 
     @Override
@@ -432,12 +451,20 @@ public class CommandElinar implements ICommand {
         if (args.length == 1) {
             options.add("infiore");
             options.add("setore");
-            options.add("meflush");
-            options.add("idmigrate");
-            options.add("idcheck");
-            options.add("gtid");
+            if (sender.canCommandSenderUseCommand(2, getCommandName())) {
+                options.add("global");
+                options.add("meflush");
+                options.add("idmigrate");
+                options.add("idcheck");
+                options.add("gtid");
+            }
             options.add("help");
             return options;
+        }
+        if (args.length >= 2 && "global".equalsIgnoreCase(args[0])
+            && sender.canCommandSenderUseCommand(2, getCommandName())) {
+            if (args.length == 2) return Arrays.asList("infiore", "setore");
+            args = Arrays.copyOfRange(args, 1, args.length);
         }
         if (args.length == 2 && "setore".equalsIgnoreCase(args[0])) {
             // 只给一个起点，免得补全列表把屏幕刷满

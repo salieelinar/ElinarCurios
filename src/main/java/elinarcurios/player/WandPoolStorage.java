@@ -1,14 +1,18 @@
 package elinarcurios.player;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.SyncFailedException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.StandardCopyOption;
 
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
 
@@ -44,23 +48,24 @@ public final class WandPoolStorage {
 
     private static WandPoolData data;
     private static int ticks;
+    private static boolean loadFailed;
     /** fsync can fail on some Windows/filesystem/network-drive setups; warn once, not every save. */
     private static boolean syncWarned;
 
     private WandPoolStorage() {}
 
-    /** Loaded world-wide data; a transient empty object before the server/world exists. */
+    /** Null while the world is unavailable or an existing pool could not be read. */
     public static WandPoolData data() {
-        if (data != null) return data;
-        if (mapFile() == null) return new WandPoolData(WandPoolData.NAME);
-        data = load();
+        if (data != null || loadFailed) return data;
+        final File file = mapFile();
+        if (file != null) data = load(file);
         return data;
     }
 
     public static void saveIfDirty() {
         final WandPoolData current = data;
         if (current == null || !current.isDirty()) return;
-        if (save(current)) current.setDirty(false);
+        if (save(current, mapFile())) current.setDirty(false);
     }
 
     public static void tick() {
@@ -72,28 +77,36 @@ public final class WandPoolStorage {
     /** Drops the cached data when the world/server goes away (single-player world switch). */
     public static void reset() {
         data = null;
+        loadFailed = false;
         ticks = 0;
     }
 
-    private static WandPoolData load() {
+    private static WandPoolData load(final File file) {
         final WandPoolData loaded = new WandPoolData(WandPoolData.NAME);
-        final File file = mapFile();
-        if (file != null && file.isFile()) {
-            try (FileInputStream in = new FileInputStream(file)) {
-                final NBTTagCompound root = CompressedStreamTools.readCompressed(in);
-                final NBTTagCompound payload = root.hasKey(TAG_DATA, 10) ? root.getCompoundTag(TAG_DATA) : root;
-                loaded.readFromNBT(payload);
-            } catch (final Exception e) {
-                LOGGER.error("[ElinarCurios] could not read wand pool data; starting with an empty pool", e);
-            }
+        try (InputStream in = Files.newInputStream(file.toPath())) {
+            final NBTTagCompound root = CompressedStreamTools.readCompressed(in);
+            final NBTTagCompound payload = root.hasKey(TAG_DATA, 10) ? root.getCompoundTag(TAG_DATA) : root;
+            if (!payload.hasKey("players", 9)) throw new IOException("Missing wand pool player list");
+            final NBTTagList players = (NBTTagList) payload.getTag("players");
+            if (players.tagCount() > 0 && players.func_150303_d() != 10)
+                throw new IOException("Invalid wand pool player list");
+            loaded.readFromNBT(payload);
+        } catch (final NoSuchFileException missing) {
+            // A new world has no pool file until the first deposit.
+        } catch (final Exception e) {
+            loadFailed = true;
+            LOGGER.error(
+                "Cannot read wand pool {}. Pool access is disabled until world reload. Original file retained.",
+                file,
+                e);
+            return null;
         }
         loaded.setDirty(false);
         return loaded;
     }
 
-    private static boolean save(final WandPoolData current) {
-        final File target = mapFile();
-        if (target == null) return false;
+    private static boolean save(final WandPoolData current, final File target) {
+        if (target == null || loadFailed) return false;
 
         final NBTTagCompound payload = new NBTTagCompound();
         current.writeToNBT(payload);
@@ -102,8 +115,19 @@ public final class WandPoolStorage {
 
         final File tmp = new File(target.getParentFile(), target.getName() + ".atomic.tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
-            CompressedStreamTools.writeCompressed(root, out);
-            out.flush();
+            // Minecraft closes the gzip stream, but the descriptor must stay open until fsync.
+            CompressedStreamTools.writeCompressed(root, new FilterOutputStream(out) {
+
+                @Override
+                public void write(byte[] bytes, int offset, int length) throws IOException {
+                    out.write(bytes, offset, length);
+                }
+
+                @Override
+                public void close() throws IOException {
+                    flush();
+                }
+            });
             try {
                 out.getFD()
                     .sync();

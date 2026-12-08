@@ -17,6 +17,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
+import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.cleanroommc.modularui.factory.PosGuiData;
@@ -76,11 +77,53 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
 
     /** 19 种粒子的库存。 */
     private final long[] counts = new long[PARTICLE_COUNT];
+    private final long[] reserved = new long[PARTICLE_COUNT];
+    private final Set<BeamReservation> offers = new HashSet<>();
+
+    final class BeamReservation {
+
+        final int particle;
+        final long amount;
+        final MTEHatchBeamVoidOutput hatch;
+        private boolean charged;
+
+        private BeamReservation(int particle, long amount, MTEHatchBeamVoidOutput hatch) {
+            this.particle = particle;
+            this.amount = amount;
+            this.hatch = hatch;
+        }
+
+        void charge() {
+            if (charged || !offers.contains(this)) return;
+            charged = true;
+            reserved[particle] -= amount;
+            counts[particle] -= amount;
+            markStorageDirty();
+        }
+
+        void finish() {
+            if (offers.remove(this) && !charged) reserved[particle] -= amount;
+        }
+    }
+
+    BeamReservation reserve(int particle, long requested, MTEHatchBeamVoidOutput hatch) {
+        if (particle < 0 || particle >= PARTICLE_COUNT || requested <= 0) return null;
+        long amount = Math.min(requested, counts[particle] - reserved[particle]);
+        if (amount <= 0L) return null;
+        BeamReservation offer = new BeamReservation(particle, amount, hatch);
+        reserved[particle] += amount;
+        offers.add(offer);
+        return offer;
+    }
+
+    private void closeOffers() {
+        for (BeamReservation offer : offers.toArray(new BeamReservation[0])) offer.hatch.closeBeam();
+    }
 
     /** 已绑定的输入仓 / 输出仓坐标（{@link BeamVoidLink#pack}）。 */
-    private final Set<Long> boundInputs = new HashSet<>();
+    private final Set<HatchPosition> boundInputs = new HashSet<>();
 
-    private final Set<Long> boundOutputs = new HashSet<>();
+    private final Set<HatchPosition> boundOutputs = new HashSet<>();
 
     /**
      * 存储器身份号：摆下时生成、拆了带在掉落物上、换地方放也不变。
@@ -166,17 +209,20 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
 
     @Override
     public void onUnload() {
+        closeOffers();
         BeamVoidStorageRegistry.unregister(this);
     }
 
     @Override
     public void onRemoval() {
+        closeOffers();
         BeamVoidStorageRegistry.unregister(this);
         super.onRemoval();
     }
 
     @Override
     public void onBlockDestroyed() {
+        closeOffers();
         BeamVoidStorageRegistry.unregister(this);
         super.onBlockDestroyed();
     }
@@ -192,6 +238,7 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     public long getTotalCount() {
         long total = 0L;
         for (long c : counts) {
+            if (c > Long.MAX_VALUE - total) return Long.MAX_VALUE;
             total += c;
         }
         return total;
@@ -212,7 +259,7 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     /** 扣库存；不够就一点不扣，返回 false。 */
     public boolean tryConsume(int particleId, long amount) {
         if (particleId < 0 || particleId >= PARTICLE_COUNT || amount <= 0L) return false;
-        if (counts[particleId] < amount) return false;
+        if (counts[particleId] - reserved[particleId] < amount) return false;
         counts[particleId] -= amount;
         markStorageDirty();
         return true;
@@ -221,7 +268,7 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     /** 仅供命令 / 调试：直接设定某粒子数量。 */
     public void setCount(int particleId, long value) {
         if (particleId < 0 || particleId >= PARTICLE_COUNT) return;
-        counts[particleId] = Math.max(0L, value);
+        counts[particleId] = Math.max(reserved[particleId], value);
         markStorageDirty();
     }
 
@@ -234,14 +281,14 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     // 绑定登记（仓那边每秒登记一次，幂等）
     // ------------------------------------------------------------------
 
-    public void registerHatch(boolean input, long packedPos) {
-        final Set<Long> set = input ? boundInputs : boundOutputs;
-        if (set.add(packedPos)) markStorageDirty();
+    public void registerHatch(boolean input, IGregTechTileEntity hatch) {
+        final Set<HatchPosition> set = input ? boundInputs : boundOutputs;
+        if (set.add(new HatchPosition(hatch))) markStorageDirty();
     }
 
-    public void unregisterHatch(boolean input, long packedPos) {
-        final Set<Long> set = input ? boundInputs : boundOutputs;
-        if (set.remove(packedPos)) markStorageDirty();
+    public void unregisterHatch(boolean input, IGregTechTileEntity hatch) {
+        final Set<HatchPosition> set = input ? boundInputs : boundOutputs;
+        if (set.remove(new HatchPosition(hatch))) markStorageDirty();
     }
 
     /**
@@ -250,18 +297,19 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     public int countBoundHatches(boolean input) {
         final IGregTechTileEntity base = getBaseMetaTileEntity();
         if (base == null) return 0;
-        final World world = base.getWorld();
-        if (world == null) return 0;
+        if (base.getWorld() == null || base.getWorld().isRemote) return (input ? boundInputs : boundOutputs).size();
 
-        final Set<Long> set = input ? boundInputs : boundOutputs;
+        final Set<HatchPosition> set = input ? boundInputs : boundOutputs;
         int alive = 0;
         boolean changed = false;
-        for (Iterator<Long> it = set.iterator(); it.hasNext();) {
-            final long packed = it.next();
+        for (Iterator<HatchPosition> it = set.iterator(); it.hasNext();) {
+            final HatchPosition position = it.next();
+            final long packed = position.packed;
+            final World world = DimensionManager.getWorld(position.dimension);
             final int x = BeamVoidLink.unpackX(packed);
             final int y = BeamVoidLink.unpackY(packed);
             final int z = BeamVoidLink.unpackZ(packed);
-            if (!world.blockExists(x, y, z)) {
+            if (world == null || !world.blockExists(x, y, z)) {
                 // 区块没加载：不能证明它没了，计入"还在"（等两个区块都加载时再剔除）
                 alive++;
                 continue;
@@ -367,6 +415,7 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
 
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
+        closeOffers();
         readCounts(aNBT);
         readPositions(aNBT.getTagList(NBT_INPUTS, 10), boundInputs);
         readPositions(aNBT.getTagList(NBT_OUTPUTS, 10), boundOutputs);
@@ -393,6 +442,8 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     }
 
     private void writeCounts(NBTTagCompound aNBT) {
+        // Unconsumed offers expire on load. Snapshot any work already done before saving the stock.
+        for (BeamReservation offer : offers) offer.hatch.observeConsumption();
         final NBTTagList list = new NBTTagList();
         for (int id = 0; id < PARTICLE_COUNT; id++) {
             if (counts[id] <= 0L) continue;
@@ -415,23 +466,54 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
         }
     }
 
-    private static NBTTagList writePositions(Set<Long> positions) {
+    private static final class HatchPosition {
+
+        private final int dimension;
+        private final long packed;
+
+        HatchPosition(IGregTechTileEntity hatch) {
+            this(
+                hatch.getWorld().provider.dimensionId,
+                BeamVoidLink.pack(hatch.getXCoord(), hatch.getYCoord(), hatch.getZCoord()));
+        }
+
+        HatchPosition(int dimension, long packed) {
+            this.dimension = dimension;
+            this.packed = packed;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof HatchPosition)) return false;
+            HatchPosition pos = (HatchPosition) other;
+            return dimension == pos.dimension && packed == pos.packed;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * dimension + Long.hashCode(packed);
+        }
+    }
+
+    private static NBTTagList writePositions(Set<HatchPosition> positions) {
         final NBTTagList list = new NBTTagList();
-        for (Long packed : positions) {
-            if (packed == null) continue;
+        for (HatchPosition position : positions) {
             final NBTTagCompound entry = new NBTTagCompound();
-            entry.setLong("p", packed);
+            entry.setLong("p", position.packed);
+            entry.setInteger("dim", position.dimension);
             list.appendTag(entry);
         }
         return list;
     }
 
-    private static void readPositions(NBTTagList list, Set<Long> out) {
+    private static void readPositions(NBTTagList list, Set<HatchPosition> out) {
         out.clear();
         for (int i = 0; i < list.tagCount(); i++) {
-            out.add(
-                list.getCompoundTagAt(i)
-                    .getLong("p"));
+            NBTTagCompound entry = list.getCompoundTagAt(i);
+            // Older registrations lacked a dimension. The hatch retains its link and registers again on load.
+            if (entry.hasKey("dim", 3) && entry.hasKey("p", 4)) {
+                out.add(new HatchPosition(entry.getInteger("dim"), entry.getLong("p")));
+            }
         }
     }
 

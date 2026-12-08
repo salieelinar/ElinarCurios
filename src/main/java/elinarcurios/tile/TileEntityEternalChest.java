@@ -44,25 +44,6 @@ public class TileEntityEternalChest extends TileEntity implements IInventory {
 
     /** 全量存储(单一箱子逻辑):pageCache[page][slotInPage]。 */
     private final ItemStack[][] pageCache = new ItemStack[PAGE_COUNT][STORAGE_SLOTS];
-    private int pageIndex;
-
-    // ------------------------------------------------------------ page view
-
-    public int getPageIndex() {
-        return pageIndex;
-    }
-
-    /** Client-side: adopt the server-confirmed page (slot contents already synced). */
-    public void syncPage(final int page) {
-        if (page >= 0 && page < PAGE_COUNT) pageIndex = page;
-    }
-
-    /** Switch the visible page. Data stays in the shared array; only the view changes. */
-    public void switchPage(final int newPage) {
-        if (newPage < 0 || newPage >= PAGE_COUNT || newPage == pageIndex) return;
-        pageIndex = newPage;
-        markDirty();
-    }
 
     // ------------------------------------------------------------ IInventory (global slot ids)
 
@@ -80,7 +61,7 @@ public class TileEntityEternalChest extends TileEntity implements IInventory {
     @Override
     public ItemStack decrStackSize(final int slot, final int howMany) {
         final ItemStack slotStack = getStackInSlot(slot);
-        if (slotStack != null) {
+        if (slotStack != null && slotStack.stackSize > 0 && howMany > 0) {
             final int quantity = MathHelper
                 .clamp_int(MathHelper.clamp_int(howMany, 1, slotStack.getMaxStackSize()), 1, slotStack.stackSize);
             final ItemStack newStack = slotStack.copy();
@@ -104,12 +85,11 @@ public class TileEntityEternalChest extends TileEntity implements IInventory {
      */
     @Override
     public void setInventorySlotContents(final int slot, final ItemStack itemStack) {
-        if (itemStack == null) {
+        if (itemStack == null || itemStack.stackSize <= 0) {
             pageCache[slot / STORAGE_SLOTS][slot % STORAGE_SLOTS] = null;
             markDirty();
             return;
         }
-        if (itemStack.stackSize < 0) return;
         final int perfectSlot = findSlotFor(itemStack);
         final ItemStack slotStack = getStackInSlot(slot);
         if (isSameItem(slotStack, itemStack)) {
@@ -167,13 +147,6 @@ public class TileEntityEternalChest extends TileEntity implements IInventory {
     @Override
     public int getInventoryStackLimit() {
         return Integer.MAX_VALUE;
-    }
-
-    @Override
-    public void markDirty() {
-        if (worldObj != null) {
-            worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
-        }
     }
 
     @Override
@@ -256,7 +229,8 @@ public class TileEntityEternalChest extends TileEntity implements IInventory {
      */
     public void rawSetStack(final int slot, final ItemStack itemStack) {
         if (slot >= 0 && slot < TOTAL_SLOTS) {
-            pageCache[slot / STORAGE_SLOTS][slot % STORAGE_SLOTS] = itemStack;
+            pageCache[slot / STORAGE_SLOTS][slot % STORAGE_SLOTS] = itemStack == null || itemStack.stackSize <= 0 ? null
+                : itemStack;
         }
     }
 
@@ -265,7 +239,7 @@ public class TileEntityEternalChest extends TileEntity implements IInventory {
         if (itemStack == null) return null; // item removed from the game - drop gracefully
         itemStack.stackSize = nbtTagCompound.getInteger("intCount");
         if (nbtTagCompound.hasKey("tag")) itemStack.setTagCompound(nbtTagCompound.getCompoundTag("tag"));
-        return itemStack;
+        return itemStack.stackSize > 0 ? itemStack : null;
     }
 
     private static NBTTagCompound writeItemStackToNbt(@Nonnull final NBTTagCompound nbtTagCompound,

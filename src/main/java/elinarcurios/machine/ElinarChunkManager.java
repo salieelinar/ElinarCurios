@@ -2,8 +2,10 @@ package elinarcurios.machine;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -122,20 +124,21 @@ public final class ElinarChunkManager implements OrderedLoadingCallback {
     @Override
     public List<Ticket> ticketsLoaded(List<Ticket> tickets, World world, int maxTicketCount) {
         List<Ticket> accepted = new ArrayList<>();
-        Map<Long, Ticket> registered = TICKETS.computeIfAbsent(world, ignored -> new HashMap<>());
+        Set<Long> owners = new HashSet<>();
         for (Ticket ticket : tickets) {
+            if (accepted.size() >= maxTicketCount) break;
             NBTTagCompound data = ticket.getModData();
-            if (!data.hasKey("OwnerX") || !data.hasKey("OwnerZ")) continue;
+            if (!data.hasKey("OwnerX", 3) || !data.hasKey("OwnerY", 3) || !data.hasKey("OwnerZ", 3)) continue;
             int x = data.getInteger("OwnerX");
             int y = data.getInteger("OwnerY");
             int z = data.getInteger("OwnerZ");
             if (y < 0) continue;
             long key = key(x, y, z);
             // 同一台机器被旧版本重复申请过票据时只保留一张
-            if (registered.containsKey(key)) continue;
+            if (owners.contains(key)) continue;
             TileEntity tile = world.getTileEntity(x, y, z);
             if (!isMiningPlant(tile)) continue;
-            registered.put(key, ticket);
+            owners.add(key);
             accepted.add(ticket);
             LOGGER.info(
                 "ElinarChunkManager: restoring chunk ticket at {} {} {} (dim {})",
@@ -154,6 +157,8 @@ public final class ElinarChunkManager implements OrderedLoadingCallback {
             NBTTagCompound data = ticket.getModData();
             int x = data.getInteger("OwnerX");
             int z = data.getInteger("OwnerZ");
+            TICKETS.computeIfAbsent(world, ignored -> new HashMap<>())
+                .put(key(x, data.getInteger("OwnerY"), z), ticket);
             ForgeChunkManager.forceChunk(ticket, new ChunkCoordIntPair(x >> 4, z >> 4));
         }
     }
@@ -166,6 +171,6 @@ public final class ElinarChunkManager implements OrderedLoadingCallback {
 
     @SubscribeEvent
     public void onWorldUnload(WorldEvent.Unload event) {
-        TICKETS.remove(event.world);
+        if (!event.world.isRemote) TICKETS.remove(event.world);
     }
 }

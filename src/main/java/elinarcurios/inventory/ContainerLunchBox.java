@@ -22,10 +22,17 @@ import elinarcurios.item.ItemLunchBox;
 public final class ContainerLunchBox extends ContainerMultiPage {
 
     public final InventoryLunchBox inventory;
+    private final ItemStack openedBox;
 
     public ContainerLunchBox(@Nonnull final ItemStack boxStack, final InventoryPlayer inventoryPlayer) {
-        super(inventoryPlayer, new InventoryLunchBox((ItemLunchBox) boxStack.getItem(), boxStack));
+        super(inventoryPlayer, new InventoryLunchBox((ItemLunchBox) boxStack.getItem(), boxStack), boxStack);
+        openedBox = boxStack;
         this.inventory = (InventoryLunchBox) storageInventory;
+    }
+
+    @Override
+    public boolean canInteractWith(EntityPlayer player) {
+        return player == inventoryPlayer.player && stillHolding(player, openedBox);
     }
 
     @Override

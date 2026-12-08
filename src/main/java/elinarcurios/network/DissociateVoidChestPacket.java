@@ -24,6 +24,7 @@ public class DissociateVoidChestPacket implements IMessageHandler<DissociateVoid
             if (player == null || player.isDead) return null;
             if (!(player.openContainer instanceof ContainerEternalChest)) return null;
             final ContainerEternalChest container = (ContainerEternalChest) player.openContainer;
+            if (!container.canInteractWith(player)) return null;
             if (!(container.chest instanceof TileEntityVoidChest)) return null;
             ((TileEntityVoidChest) container.chest).dissociate();
             container.refreshAndResyncAll();

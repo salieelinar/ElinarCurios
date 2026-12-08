@@ -4,9 +4,11 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.WorldServer;
 
 import elinarcurios.ElinarCurios;
 import elinarcurios.item.ItemInfiniteBackpack;
+import elinarcurios.network.BagAppearancePacket;
 import elinarcurios.network.SyncBagPacket;
 import elinarcurios.player.BackpackBuffHandler;
 import elinarcurios.player.BagProperty;
@@ -49,6 +51,7 @@ public final class BagUtils {
         player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
         player.inventoryContainer.detectAndSendChanges();
         syncWornBagToClient(player);
+        notifyTrackingPlayers(player, true);
         return true;
     }
 
@@ -66,6 +69,16 @@ public final class BagUtils {
         }
         player.inventoryContainer.detectAndSendChanges();
         syncWornBagToClient(player);
+        notifyTrackingPlayers(player, false);
+    }
+
+    private static void notifyTrackingPlayers(EntityPlayer player, boolean worn) {
+        if (player.worldObj instanceof WorldServer) {
+            ((WorldServer) player.worldObj).getEntityTracker()
+                .func_151247_a(
+                    player,
+                    ElinarCurios.networkWrapper.getPacketFrom(new BagAppearancePacket(player.getEntityId(), worn)));
+        }
     }
 
     /** Send the worn backpack to the client (needed for back rendering and the hotkey check). */

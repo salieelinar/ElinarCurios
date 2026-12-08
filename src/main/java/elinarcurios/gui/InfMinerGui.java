@@ -141,15 +141,18 @@ public class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMiningPlan
     }
 
     private ModularPanel createParallelPanel(PanelSyncManager syncManager, ModularPanel parent) {
-        LongSyncValue ore = new LongSyncValue(
-            () -> (long) multiblock.getConfiguredOre(),
-            value -> multiblock
-                .setConfiguredOre((int) Math.max(1L, Math.min(MTEComprehensiveMiningPlant.MAX_ORE_PARALLEL, value))))
-                    .allowC2S();
-        LongSyncValue fluid = new LongSyncValue(
-            () -> (long) multiblock.getConfiguredFluid(),
-            value -> multiblock.setConfiguredFluid(
-                (int) Math.max(0L, Math.min(MTEComprehensiveMiningPlant.MAX_FLUID_PARALLEL, value)))).allowC2S();
+        LongSyncValue ore = new LongSyncValue(() -> (long) multiblock.getConfiguredOre(), value -> {
+            if (!syncManager.isClient() && multiblock.canConfigure(syncManager.getPlayer())) {
+                multiblock.setConfiguredOre(
+                    (int) Math.max(1L, Math.min(MTEComprehensiveMiningPlant.MAX_ORE_PARALLEL, value)));
+            }
+        }).allowC2S();
+        LongSyncValue fluid = new LongSyncValue(() -> (long) multiblock.getConfiguredFluid(), value -> {
+            if (!syncManager.isClient() && multiblock.canConfigure(syncManager.getPlayer())) {
+                multiblock.setConfiguredFluid(
+                    (int) Math.max(0L, Math.min(MTEComprehensiveMiningPlant.MAX_FLUID_PARALLEL, value)));
+            }
+        }).allowC2S();
         syncManager.syncValue("infMinerOre", ore);
         syncManager.syncValue("infMinerFluid", fluid);
 
@@ -201,9 +204,10 @@ public class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMiningPlan
                         Flow.row()
                             .size(CONTENT_WIDTH, MODE_BUTTON_HEIGHT)
                             .childPadding(2)
-                            .child(modeButton(mode, MTEComprehensiveMiningPlant.MODE_REALTIME, "mod1 实时"))
-                            .child(modeButton(mode, MTEComprehensiveMiningPlant.MODE_ACCUMULATE, "mod2 汇集"))
-                            .child(modeButton(mode, MTEComprehensiveMiningPlant.MODE_SETTLE, "mod3 结算")))
+                            .child(modeButton(syncManager, mode, MTEComprehensiveMiningPlant.MODE_REALTIME, "mod1 实时"))
+                            .child(
+                                modeButton(syncManager, mode, MTEComprehensiveMiningPlant.MODE_ACCUMULATE, "mod2 汇集"))
+                            .child(modeButton(syncManager, mode, MTEComprehensiveMiningPlant.MODE_SETTLE, "mod3 结算")))
                     .child(
                         IKey.dynamic(() -> modeHint(mode.getIntValue()))
                             .asWidget()
@@ -225,9 +229,9 @@ public class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMiningPlan
      * 用 {@link InteractionSyncHandler} 而不是 {@code onMousePressed}：前者能明确区分客户端/服务端
      * （{@code mouseDelta.isClient()}），只在服务端改机器状态，避免两端各改一次。
      */
-    private ButtonWidget<?> modeButton(IntSyncValue mode, int target, String label) {
+    private ButtonWidget<?> modeButton(PanelSyncManager syncManager, IntSyncValue mode, int target, String label) {
         InteractionSyncHandler handler = new InteractionSyncHandler().setOnMousePressed(mouseDelta -> {
-            if (!mouseDelta.isClient()) {
+            if (!mouseDelta.isClient() && multiblock.canConfigure(syncManager.getPlayer())) {
                 multiblock.setMode(target);
                 mode.notifyUpdate();
             }

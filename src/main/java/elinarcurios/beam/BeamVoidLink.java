@@ -4,9 +4,9 @@ import java.util.UUID;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.common.DimensionManager;
 
 import elinarcurios.machine.MTEBeamVoidStorage;
 import gregtech.api.enums.ItemList;
@@ -22,7 +22,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
  * 一个存储器可以被非常多的仓绑定，仓只记"我绑的是哪个存储"。
  *
  * <p>
- * <b>跨维度</b>：坐标里带维度 id，查找时用 {@code MinecraftServer.worldServerForDimension}；
+ * <b>跨维度</b>：坐标里带维度 id，查找时用 {@code DimensionManager.getWorld}；
  * 目标区块没加载就返回 null（<b>不</b>为了取库存把远处区块拉起来，与样板总成侦测器同一套做法）。
  */
 public final class BeamVoidLink {
@@ -115,9 +115,8 @@ public final class BeamVoidLink {
         if (context == null) return null;
         World world = context;
         if (dim != context.provider.dimensionId) {
-            MinecraftServer server = MinecraftServer.getServer();
-            if (server == null) return null;
-            world = server.worldServerForDimension(dim);
+            if (context.isRemote) return null;
+            world = DimensionManager.getWorld(dim);
         }
         if (world == null) return null;
         if (!world.blockExists(x, y, z)) return null;
@@ -141,6 +140,6 @@ public final class BeamVoidLink {
     }
 
     public static int unpackZ(long packed) {
-        return (int) (packed & 0x3FFFFFF);
+        return (int) ((packed << 38) >> 38);
     }
 }

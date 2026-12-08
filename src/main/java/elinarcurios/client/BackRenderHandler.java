@@ -1,7 +1,14 @@
 package elinarcurios.client;
 
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.INetHandler;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 
 import org.lwjgl.opengl.GL11;
@@ -20,10 +27,31 @@ public class BackRenderHandler {
 
     private static final ModelBackpack MODEL = new ModelBackpack();
 
+    // Tracking updates may arrive before the remote entity spawns. Entity IDs belong to one connection.
+    private static final Map<INetHandler, Set<Integer>> wornByConnection = new WeakHashMap<>();
+
+    static synchronized void updateAppearance(INetHandler connection, int entityId, boolean worn) {
+        if (worn) {
+            wornByConnection.computeIfAbsent(connection, ignored -> new HashSet<>())
+                .add(entityId);
+        } else {
+            Set<Integer> tracked = wornByConnection.get(connection);
+            if (tracked != null) tracked.remove(entityId);
+        }
+    }
+
+    private static synchronized boolean remoteWearsBag(INetHandler connection, int entityId) {
+        Set<Integer> tracked = wornByConnection.get(connection);
+        return tracked != null && tracked.contains(entityId);
+    }
+
     @SubscribeEvent
     public void playerSpecialsRendering(final RenderPlayerEvent.Specials.Pre event) {
         final EntityPlayer player = event.entityPlayer;
-        if (BagUtils.getWornInfiniteBackpack(player) == null) return;
+        final Minecraft mc = Minecraft.getMinecraft();
+        boolean worn = player == mc.thePlayer ? BagUtils.isWearingInfiniteBackpack(player)
+            : remoteWearsBag(mc.getNetHandler(), player.getEntityId());
+        if (!worn) return;
 
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT

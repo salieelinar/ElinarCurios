@@ -9,8 +9,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import elinarcurios.ElinarCurios;
-import gnu.trove.map.TIntShortMap;
-import gnu.trove.map.hash.TIntShortHashMap;
+import elinarcurios.inventory.ContainerMultiPage;
 import io.netty.buffer.ByteBuf;
 
 /**
@@ -46,8 +45,6 @@ public class InfiniteBagConfirmation implements IMessage {
 
     public static class Handler implements IMessageHandler<InfiniteBagConfirmation, InfiniteBagConfirmation> {
 
-        static final TIntShortMap transactionMap = new TIntShortHashMap(10, 0.5f, -1, (short) -1);
-
         @Override
         public InfiniteBagConfirmation onMessage(final InfiniteBagConfirmation message, final MessageContext ctx) {
             final EntityPlayer entityPlayer = ctx.side == Side.SERVER ? ctx.getServerHandler().playerEntity
@@ -62,12 +59,14 @@ public class InfiniteBagConfirmation implements IMessage {
                         ? new InfiniteBagConfirmation(message.windowID, message.transactionID, true)
                         : null;
                 case SERVER:
-                    final short transactionId = transactionMap.get(message.windowID);
-                    if (transactionId != -1 && message.transactionID == transactionId
+                    if (entityPlayer.openContainer instanceof ContainerMultiPage
                         && entityPlayer.openContainer.windowId == message.windowID
-                        && !entityPlayer.openContainer.isPlayerNotUsingContainer(entityPlayer))
+                        && message.confirmed
+                        && ((ContainerMultiPage) entityPlayer.openContainer)
+                            .acknowledgeTransaction(message.transactionID)) {
                         entityPlayer.openContainer.setPlayerIsPresent(entityPlayer, true);
-                    return new InfiniteBagConfirmation(message.windowID, message.transactionID, true);
+                    }
+                    return null;
                 default:
                     return null;
             }

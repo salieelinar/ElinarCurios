@@ -32,6 +32,11 @@ import elinarcurios.util.BagSettings;
 public final class ClientProxy extends CommonProxy {
 
     @Override
+    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, boolean worn) {
+        BackRenderHandler.updateAppearance(connection, entityId, worn);
+    }
+
+    @Override
     public void preInit() {
         super.preInit();
         // 本 mod 所有物品 tooltip 的末行标识（纯客户端事件）。preInit 里挂上，早于任何 GUI 打开。
