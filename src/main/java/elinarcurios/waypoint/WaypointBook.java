@@ -32,6 +32,7 @@ public final class WaypointBook extends WorldSavedData {
     public static final class Node {
 
         public int id, dim, parent, slot, icon;
+        public WaypointItemIcon itemIcon;
         public boolean folder;
         public String name;
         public double x, y, z;
@@ -44,6 +45,7 @@ public final class WaypointBook extends WorldSavedData {
             n.setInteger("parent", parent);
             n.setByte("slot", (byte) slot);
             n.setByte("icon", (byte) icon);
+            if (itemIcon != null) n.setTag("itemIcon", itemIcon.save());
             n.setBoolean("folder", folder);
             n.setString("name", name);
             if (!folder) {
@@ -63,6 +65,7 @@ public final class WaypointBook extends WorldSavedData {
             node.parent = n.getInteger("parent");
             node.slot = n.getByte("slot");
             node.icon = n.getByte("icon") & 255;
+            if (n.hasKey("itemIcon", 10)) node.itemIcon = WaypointItemIcon.load(n.getCompoundTag("itemIcon"));
             node.folder = n.getBoolean("folder");
             node.name = n.getString("name");
             node.x = n.getDouble("x");

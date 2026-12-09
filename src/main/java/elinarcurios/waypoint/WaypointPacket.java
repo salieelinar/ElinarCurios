@@ -33,6 +33,7 @@ public final class WaypointPacket implements IMessage {
 
     public Op op;
     public int token, revision, id, dim, parent, slot, icon;
+    public WaypointItemIcon itemIcon;
     public String name = "";
     public double x, y, z;
 
@@ -52,12 +53,14 @@ public final class WaypointPacket implements IMessage {
         byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
         out.writeByte(bytes.length)
             .writeBytes(bytes);
+        if (itemIcon != null) itemIcon.write(out);
     }
 
     @Override
     public void fromBytes(ByteBuf in) {
         // Opcode, five ints, slot, icon, three doubles and the name length.
         op = null;
+        itemIcon = null;
         if (in.readableBytes() < 48) return;
         int code = in.readUnsignedByte();
         if (code >= Op.values().length) return;
@@ -73,11 +76,16 @@ public final class WaypointPacket implements IMessage {
         y = in.readDouble();
         z = in.readDouble();
         int length = in.readUnsignedByte();
-        if (length > 192 || length != in.readableBytes()) {
+        if (length > 192 || length > in.readableBytes()) {
             op = null;
             return;
         }
         name = in.toString(in.readerIndex(), length, StandardCharsets.UTF_8);
+        in.skipBytes(length);
+        if (in.isReadable()) {
+            if (op != Op.ADD && op != Op.FOLDER && op != Op.WRAP && op != Op.EDIT) op = null;
+            else if ((itemIcon = WaypointItemIcon.read(in)) == null) op = null;
+        }
     }
 
     public static final class Handler implements IMessageHandler<WaypointPacket, IMessage> {

@@ -112,6 +112,7 @@ public final class WaypointServer {
                 n = book.add(p.dimension, q.parent, slot, q.name, q.icon, folder);
                 if (n == null)
                     return folder && book.folderDepth(q.parent) >= WaypointBook.MAX_FOLDER_DEPTH ? "depth" : "slot";
+                n.itemIcon = q.itemIcon;
                 n.x = x;
                 n.y = y;
                 n.z = z;
@@ -149,6 +150,7 @@ public final class WaypointServer {
                             || (!n.folder && !WaypointBook.validPosition(q.x, q.y, q.z))) return "invalid";
                         n.name = q.name.trim();
                         n.icon = q.icon;
+                        n.itemIcon = q.itemIcon;
                         if (!n.folder) {
                             n.x = editedCoordinate(n.x, q.x);
                             n.y = editedCoordinate(n.y, q.y);
@@ -158,6 +160,7 @@ public final class WaypointServer {
                     case WRAP:
                         String wrapStatus = book.tryWrap(n, q.name, q.icon);
                         if (!wrapStatus.isEmpty()) return wrapStatus;
+                        book.nodes.get(n.parent).itemIcon = q.itemIcon;
                         break;
                     case MOVE:
                         String moveStatus = book.tryMove(n, q.dim, q.parent, q.slot);

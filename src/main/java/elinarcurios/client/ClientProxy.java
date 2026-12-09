@@ -59,6 +59,7 @@ public final class ClientProxy extends CommonProxy {
         ClientRegistry.registerKeyBinding(KeyBindings.openBag);
         ClientRegistry.registerKeyBinding(KeyBindings.openBagOverlay);
         ClientRegistry.registerKeyBinding(KeyBindings.waypoints);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(WaypointWorldPicker.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(new KeyInputHandler());

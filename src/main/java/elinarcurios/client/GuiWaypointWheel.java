@@ -2,14 +2,20 @@ package elinarcurios.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 
@@ -21,6 +27,7 @@ import elinarcurios.ElinarCurios;
 import elinarcurios.util.DimensionNames;
 import elinarcurios.waypoint.WaypointBook;
 import elinarcurios.waypoint.WaypointBook.Node;
+import elinarcurios.waypoint.WaypointItemIcon;
 import elinarcurios.waypoint.WaypointPacket;
 import elinarcurios.waypoint.WaypointPacket.Op;
 import elinarcurios.waypoint.WaypointServer;
@@ -54,6 +61,11 @@ public final class GuiWaypointWheel extends GuiScreen {
     private boolean clickToPlace;
     private static final int ICON_COLUMNS = 10, ICONS_PER_PAGE = 60, CELL_WIDTH = 24, CELL_HEIGHT = 20;
     private int iconPage, firstIconRow, thumbGrab = -1;
+    private boolean inventoryPalette;
+    private WaypointItemIcon itemIcon;
+    private final Map<WaypointItemIcon, ItemStack> iconStacks = new WeakHashMap<>();
+    private final java.util.Set<ItemStack> failedRenders = java.util.Collections
+        .newSetFromMap(new WeakHashMap<ItemStack, Boolean>());
     private int pinTarget = -1;
     private static int nextToken;
     private final int token = ++nextToken;
@@ -142,6 +154,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         q.slot = selectedSlot;
         q.id = selectedId;
         q.icon = icon;
+        if (op == Op.EDIT || op == Op.ADD || op == Op.FOLDER || op == Op.WRAP) q.itemIcon = itemIcon;
         return q;
     }
 
@@ -424,6 +437,71 @@ public final class GuiWaypointWheel extends GuiScreen {
         func_152125_a(cx - size / 2, cy - size / 2, (index % 16) * 32, (index / 16) * 32, 32, 32, size, size, 512, 512);
     }
 
+    private boolean drawStack(ItemStack stack, int cx, int cy, int size) {
+        if (stack == null || failedRenders.contains(stack)) return false;
+        int modelDepth = GL11.glGetInteger(GL11.GL_MODELVIEW_STACK_DEPTH);
+        int attribDepth = GL11.glGetInteger(GL11.GL_ATTRIB_STACK_DEPTH);
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushMatrix();
+        float oldZ = itemRender.zLevel;
+        try {
+            GL11.glTranslatef(cx - size / 2f, cy - size / 2f, 100);
+            GL11.glScalef(size / 16f, size / 16f, 1);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glColor4f(1, 1, 1, 1);
+            RenderHelper.enableGUIStandardItemLighting();
+            itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, 0, 0);
+            return true;
+        } catch (RuntimeException | LinkageError | AssertionError e) {
+            failedRenders.add(stack);
+            // Forge renderers can fail between startDrawing and draw, or while a nested matrix is pushed.
+            try {
+                Tessellator.instance.draw();
+            } catch (IllegalStateException ignored) {
+                // No pending vertices.
+            }
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            for (int depth = GL11.glGetInteger(GL11.GL_MODELVIEW_STACK_DEPTH); depth > modelDepth + 1; depth--)
+                GL11.glPopMatrix();
+            for (int depth = GL11.glGetInteger(GL11.GL_ATTRIB_STACK_DEPTH); depth > attribDepth + 1; depth--)
+                GL11.glPopAttrib();
+            return false;
+        } finally {
+            itemRender.zLevel = oldZ;
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+    }
+
+    private void entryIcon(int fallback, WaypointItemIcon item, int cx, int cy, int size) {
+        if (item != null && item.faceSprite() != null) {
+            IIcon sprite = mc.getTextureMapBlocks()
+                .getAtlasSprite(item.faceSprite());
+            if (sprite != null && !"missingno".equals(sprite.getIconName())) {
+                int color = item.color();
+                mc.getTextureManager()
+                    .bindTexture(TextureMap.locationBlocksTexture);
+                GL11.glColor4ub((byte) (color >> 16), (byte) (color >> 8), (byte) color, (byte) 255);
+                drawTexturedModelRectFromIcon(cx - size / 2, cy - size / 2, sprite, size, size);
+                GL11.glColor4f(1, 1, 1, 1);
+                return;
+            }
+        } else if (item != null) {
+            if (!iconStacks.containsKey(item)) {
+                ItemStack stack = null;
+                try {
+                    stack = item.stack();
+                } catch (RuntimeException | LinkageError | AssertionError ignored) {
+                    // A removed or incompatible mod item uses the built-in icon.
+                }
+                iconStacks.put(item, stack);
+            }
+            if (drawStack(iconStacks.get(item), cx, cy, size)) return;
+            iconStacks.put(item, null);
+        }
+        iconAt(fallback, cx, cy, size);
+    }
+
     private void tool(int i, Part action, double a, double b, boolean hot) {
         boolean inside = action == Part.EDIT;
         int in = inside ? inner(i) + 1 : outer(i) - band(i);
@@ -507,7 +585,7 @@ public final class GuiWaypointWheel extends GuiScreen {
             int sym = symbol(i);
             int size = dual() ? Math.min(controls ? 13 : 17, Math.max(0, out - in - 12)) : Math.min(30, radius() / 5);
             if (size >= 8 && sym >= 0) {
-                iconAt(sym, x, y - 5, size);
+                entryIcon(sym, page == Page.SLOTS && slots[i] != null ? slots[i].itemIcon : null, x, y - 5, size);
                 y += size / 2 + 2;
             }
             drawCenteredString(
@@ -549,7 +627,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         if (dragId != 0 && book.nodes.containsKey(dragId)) {
             Node n = book.nodes.get(dragId);
             detail = tr("placing", n.name);
-            iconAt(n.icon, mx + 10, my - 9, 14);
+            entryIcon(n.icon, n.itemIcon, mx + 10, my - 9, 14);
         }
         if (pinDrag != null) {
             iconAt(PIN, mx + 9, my - 8, 14);
@@ -578,7 +656,14 @@ public final class GuiWaypointWheel extends GuiScreen {
         final String label;
         final int symbol, pixels;
 
+        final WaypointItemIcon item;
+
         Crumb(int symbol, String text) {
+            this(symbol, text, null);
+        }
+
+        Crumb(int symbol, String text, WaypointItemIcon item) {
+            this.item = item;
             this.symbol = symbol;
             label = fit(text, Math.max(12, width / 3 - 12));
             pixels = 12 + fontRendererObj.getStringWidth(label);
@@ -601,10 +686,11 @@ public final class GuiWaypointWheel extends GuiScreen {
             trail.add(new Crumb(dimensionSymbol(dim), dimensionName(dim)));
             int folderStart = trail.size();
             for (Node n = book.nodes.get(parent); n != null; n = book.nodes.get(n.parent))
-                trail.add(new Crumb(n.icon, n.name));
+                trail.add(new Crumb(n.icon, n.name, n.itemIcon));
             java.util.Collections.reverse(trail.subList(folderStart, trail.size()));
             Node selected = book.nodes.get(selectedId);
-            if (page == Page.ACTIONS && selected != null) trail.add(new Crumb(selected.icon, selected.name));
+            if (page == Page.ACTIONS && selected != null)
+                trail.add(new Crumb(selected.icon, selected.name, selected.itemIcon));
         }
         return trail;
     }
@@ -630,7 +716,7 @@ public final class GuiWaypointWheel extends GuiScreen {
                 x += omitted ? skipGap : gap;
             }
             Crumb crumb = trail.get(i);
-            iconAt(crumb.symbol, x + 5, 9, 10);
+            entryIcon(crumb.symbol, crumb.item, x + 5, 9, 10);
             drawString(fontRendererObj, crumb.label, x + 12, 5, 0xf1e9ff);
             x += crumb.pixels;
         }
@@ -882,7 +968,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     public void handleMouseInput() {
         super.handleMouseInput();
         int delta = Mouse.getEventDWheel();
-        if (delta != 0 && form != null && form != Op.DELETE && !waiting) {
+        if (delta != 0 && form != null && form != Op.DELETE && !inventoryPalette && !waiting) {
             int x = Mouse.getEventX() * width / mc.displayWidth;
             int y = height - 1 - Mouse.getEventY() * height / mc.displayHeight;
             if (x >= left() + 10 && x < left() + 263 && y >= gridY() && y < gridY() + trackHeight()) {
@@ -912,6 +998,8 @@ public final class GuiWaypointWheel extends GuiScreen {
         form = op;
         selectedSlot = slot;
         selectedId = n == null ? 0 : n.id;
+        inventoryPalette = false;
+        itemIcon = n == null ? null : n.itemIcon;
         icon = n == null ? (op == Op.FOLDER ? 7 : 0) : n.icon;
         revealIcon();
         buildForm(null);
@@ -951,7 +1039,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     }
 
     private int visibleRows() {
-        return Math.max(1, Math.min(5, (panelHeight() - 126) / CELL_HEIGHT));
+        return Math.max(1, Math.min(5, (panelHeight() - 142) / CELL_HEIGHT));
     }
 
     private int trackHeight() {
@@ -991,7 +1079,64 @@ public final class GuiWaypointWheel extends GuiScreen {
         else super.mouseClickMove(x, y, button, elapsed);
     }
 
+    private int inventoryPitch() {
+        return Math.max(10, Math.min(24, (panelHeight() - 125) / 4));
+    }
+
+    // Main inventory rows occupy slots 9..35. The bottom row is the hotbar (0..8).
+    private int inventorySlotAt(int x, int y) {
+        int pitch = inventoryPitch();
+        int dx = x - (width - 9 * pitch) / 2;
+        int dy = y - (top() + 44);
+        if (dx < 0 || dx >= 9 * pitch || dy < 0) return -1;
+        if (dy >= 3 * pitch) {
+            dy -= 3 * pitch + 3;
+            return dy >= 0 && dy < pitch ? dx / pitch : -1;
+        }
+        return 9 + dy / pitch * 9 + dx / pitch;
+    }
+
+    void chooseItem(WaypointItemIcon choice) {
+        status = "";
+        itemIcon = choice;
+        inventoryPalette = false;
+        thumbGrab = -1;
+    }
+
+    private void drawInventory(int mx, int my) {
+        int pitch = inventoryPitch();
+        int hovered = inventorySlotAt(mx, my);
+        for (int i = 0; i < 36; i++) {
+            int slot = (i + 9) % 36;
+            int x = (width - 9 * pitch) / 2 + i % 9 * pitch;
+            int y = top() + 44 + i / 9 * pitch + (slot < 9 ? 3 : 0);
+            drawRect(x, y, x + pitch - 1, y + pitch - 1, hovered == slot ? 0xff6ee7b7 : 0xff39465d);
+            drawRect(x + 1, y + 1, x + pitch - 2, y + pitch - 2, 0xff21293c);
+            ItemStack stack = mc.thePlayer.inventory.getStackInSlot(slot);
+            if (stack != null && !drawStack(stack, x + pitch / 2, y + pitch / 2, Math.min(16, pitch - 3)))
+                iconAt(0, x + pitch / 2, y + pitch / 2, Math.min(16, pitch - 3));
+        }
+    }
+
     private boolean clickPalette(int x, int y) {
+        if (inventoryPalette) {
+            int slot = inventorySlotAt(x, y);
+            if (slot < 0) return false;
+            ItemStack stack = mc.thePlayer.inventory.getStackInSlot(slot);
+            if (stack == null) return true;
+            WaypointItemIcon choice = null;
+            try {
+                choice = WaypointItemIcon.fromStack(stack);
+            } catch (RuntimeException | LinkageError | AssertionError ignored) {
+                // Some items require tile data even to report their metadata.
+            }
+            if (choice == null) status = tr("iconUnavailable");
+            if (choice != null) {
+                chooseItem(choice);
+                initGui();
+            }
+            return true;
+        }
         int dx = x - left() - 10, dy = y - gridY();
         if (dx >= 0 && dx < 252 && dy >= -18 && dy < -3) {
             iconPage = dx / 84;
@@ -1008,8 +1153,10 @@ public final class GuiWaypointWheel extends GuiScreen {
             return true;
         }
         if (dx < 0 || dx >= ICON_COLUMNS * CELL_WIDTH) return false;
-        if (dx % CELL_WIDTH < CELL_WIDTH - 2 && dy % CELL_HEIGHT < CELL_HEIGHT - 2)
+        if (dx % CELL_WIDTH < CELL_WIDTH - 2 && dy % CELL_HEIGHT < CELL_HEIGHT - 2) {
+            itemIcon = null;
             icon = iconPage * ICONS_PER_PAGE + (firstIconRow + dy / CELL_HEIGHT) * ICON_COLUMNS + dx / CELL_WIDTH;
+        }
         return true;
     }
 
@@ -1038,8 +1185,13 @@ public final class GuiWaypointWheel extends GuiScreen {
                 ty,
                 tx + CELL_WIDTH - 2,
                 ty + CELL_HEIGHT - 2,
-                id == icon ? 0xff6ee7b7 : hot ? 0xff91a0b9 : 0xff39465d);
-            drawRect(tx + 1, ty + 1, tx + CELL_WIDTH - 3, ty + CELL_HEIGHT - 3, id == icon ? 0xff1c574a : 0xff21293c);
+                itemIcon == null && id == icon ? 0xff6ee7b7 : hot ? 0xff91a0b9 : 0xff39465d);
+            drawRect(
+                tx + 1,
+                ty + 1,
+                tx + CELL_WIDTH - 3,
+                ty + CELL_HEIGHT - 3,
+                itemIcon == null && id == icon ? 0xff1c574a : 0xff21293c);
             iconAt(id, tx + (CELL_WIDTH - 2) / 2, ty + (CELL_HEIGHT - 2) / 2, 16);
         }
         drawRect(x + 244, y, x + 252, y + trackHeight(), 0xff263048);
@@ -1119,6 +1271,9 @@ public final class GuiWaypointWheel extends GuiScreen {
             fields[i].setText(compact(i == 1 ? n.x : i == 2 ? n.y : n.z));
         }
         if (saved != null) for (int i = 0; i < Math.min(fields.length, saved.length); i++) fields[i].setText(saved[i]);
+        int pickRow = panelHeight() - 77;
+        buttonList.add(new WheelButton(6, 10, pickRow, 112, "worldPick", GREEN));
+        buttonList.add(new WheelButton(7, 150, pickRow, 112, inventoryPalette ? "builtins" : "inventoryPick", BLUE));
         int footer = panelHeight() - 22;
         if (form == Op.EDIT) {
             buttonList.add(new WheelButton(5, 10, footer, 43, "actions", BLUE));
@@ -1162,7 +1317,9 @@ public final class GuiWaypointWheel extends GuiScreen {
                 drawCenteredString(fontRendererObj, tr("contents", descendants), width / 2, y + 99, 0xd6bdca);
             }
         } else if (!deleting) {
-            drawPalette(mx, my);
+            if (inventoryPalette) drawInventory(mx, my);
+            else drawPalette(mx, my);
+            entryIcon(icon, itemIcon, x + 136, y + panelHeight() - 69, 16);
             if (fields.length == 4 || form == Op.ADD && mc.thePlayer != null) {
                 String[] labels = { "X", tr("height"), "Z" };
                 for (int i = 0; i < labels.length; i++) {
@@ -1178,6 +1335,19 @@ public final class GuiWaypointWheel extends GuiScreen {
             for (GuiTextField field : fields) field.drawTextBox();
         }
         super.drawScreen(mx, my, partial);
+        if (!deleting && inventoryPalette) {
+            int slot = inventorySlotAt(mx, my);
+            ItemStack stack = slot < 0 ? null : mc.thePlayer.inventory.getStackInSlot(slot);
+            if (stack != null) {
+                String name;
+                try {
+                    name = stack.getDisplayName();
+                } catch (RuntimeException | LinkageError | AssertionError ignored) {
+                    name = net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem());
+                }
+                if (name != null) drawHoveringText(java.util.Collections.singletonList(name), mx, my, fontRendererObj);
+            }
+        }
         if (!status.isEmpty())
             drawCenteredString(fontRendererObj, fit(status, 252), width / 2, y + end - (deleting ? 11 : 31), 0xffbdab);
     }
@@ -1189,6 +1359,15 @@ public final class GuiWaypointWheel extends GuiScreen {
             closeForm();
             return;
         }
+        if (b.id == 6) {
+            WaypointWorldPicker.INSTANCE.begin(mc, this);
+            return;
+        }
+        if (b.id == 7) {
+            inventoryPalette = !inventoryPalette;
+            initGui();
+            return;
+        }
         if (b.id == 5) {
             closeForm();
             page = Page.ACTIONS;
@@ -1196,6 +1375,8 @@ public final class GuiWaypointWheel extends GuiScreen {
         }
         if (b.id == 3) {
             form = Op.WRAP;
+            inventoryPalette = false;
+            itemIcon = null;
             icon = 7;
             revealIcon();
             buildForm(null);

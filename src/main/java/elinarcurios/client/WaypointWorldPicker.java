@@ -1,0 +1,156 @@
+package elinarcurios.client;
+
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.IIcon;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
+import net.minecraftforge.client.event.GuiOpenEvent;
+import net.minecraftforge.client.event.MouseEvent;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.event.world.WorldEvent;
+
+import org.lwjgl.opengl.GL11;
+
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import elinarcurios.waypoint.WaypointItemIcon;
+
+public final class WaypointWorldPicker {
+
+    static final WaypointWorldPicker INSTANCE = new WaypointWorldPicker();
+    private GuiWaypointWheel editor;
+    private WorldClient world;
+    private boolean unavailable;
+
+    void begin(Minecraft mc, GuiWaypointWheel screen) {
+        mc.displayGuiScreen(null);
+        if (mc.currentScreen == null && mc.theWorld != null) {
+            editor = screen;
+            world = mc.theWorld;
+            unavailable = false;
+        }
+    }
+
+    private void clear() {
+        editor = null;
+        world = null;
+    }
+
+    @SubscribeEvent
+    public void unload(WorldEvent.Unload event) {
+        if (event.world == world) clear();
+    }
+
+    @SubscribeEvent
+    public void openGui(GuiOpenEvent event) {
+        if (editor == null || event.gui == null) return;
+        if (event.gui instanceof GuiIngameMenu) event.gui = editor;
+        clear();
+    }
+
+    private MovingObjectPosition target(Minecraft mc, float partial) {
+        if (mc.renderViewEntity == null || mc.theWorld != world
+            || mc.thePlayer == null
+            || mc.thePlayer.isDead
+            || mc.playerController == null
+            || mc.currentScreen != null) return null;
+        Vec3 start = mc.renderViewEntity.getPosition(partial), look = mc.renderViewEntity.getLook(partial);
+        double reach = mc.playerController.getBlockReachDistance();
+        Vec3 end = start.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
+        MovingObjectPosition hit;
+        try {
+            hit = world.rayTraceBlocks(start, end, true);
+        } catch (RuntimeException | LinkageError | AssertionError ignored) {
+            return null;
+        }
+        return hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK ? hit : null;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void mouse(MouseEvent event) {
+        if (editor == null || (event.button != 0 && event.button != 1)) return;
+        event.setCanceled(true);
+        if (!event.buttonstate) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        GuiWaypointWheel screen = editor;
+        if (event.button == 0) {
+            MovingObjectPosition hit = target(mc, 1);
+            if (hit == null) return;
+            Block block = world.getBlock(hit.blockX, hit.blockY, hit.blockZ);
+            WaypointItemIcon icon = null;
+            try {
+                icon = WaypointItemIcon
+                    .fromStack(block.getPickBlock(hit, world, hit.blockX, hit.blockY, hit.blockZ, mc.thePlayer));
+            } catch (RuntimeException | LinkageError | AssertionError ignored) {
+                // Some modded blocks only implement picking for specific tile states.
+            }
+            if (icon == null) {
+                try {
+                    IIcon face = block.getIcon(world, hit.blockX, hit.blockY, hit.blockZ, hit.sideHit);
+                    if (face != null) icon = WaypointItemIcon
+                        .fromFace(face.getIconName(), block.colorMultiplier(world, hit.blockX, hit.blockY, hit.blockZ));
+                } catch (RuntimeException | LinkageError | AssertionError ignored) {
+                    // This block supplies neither a usable pick stack nor a face sprite.
+                }
+            }
+            if (icon == null) {
+                unavailable = true;
+                return;
+            }
+            screen.chooseItem(icon);
+        }
+        clear();
+        mc.displayGuiScreen(screen);
+    }
+
+    @SubscribeEvent
+    public void hint(RenderGameOverlayEvent.Text event) {
+        if (editor != null)
+            event.left.add(I18n.format("elinarcurios.wheel." + (unavailable ? "noBlockIcon" : "pickHint")));
+    }
+
+    @SubscribeEvent
+    public void highlight(RenderWorldLastEvent event) {
+        if (editor == null) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        float partial = event.partialTicks;
+        MovingObjectPosition hit = target(mc, partial);
+        if (hit == null) return;
+        int x = hit.blockX, y = hit.blockY, z = hit.blockZ;
+        Block block = world.getBlock(x, y, z);
+        AxisAlignedBB bounds = null;
+        try {
+            block.setBlockBoundsBasedOnState(world, x, y, z);
+            bounds = block.getSelectedBoundingBoxFromPool(world, x, y, z);
+        } catch (RuntimeException | LinkageError | AssertionError ignored) {
+            // Render a full-block outline when a custom selection box is unavailable.
+        }
+        if (bounds == null) bounds = AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 1, z + 1);
+        EntityLivingBase camera = mc.renderViewEntity;
+        double cx = camera.lastTickPosX + (camera.posX - camera.lastTickPosX) * partial;
+        double cy = camera.lastTickPosY + (camera.posY - camera.lastTickPosY) * partial;
+        double cz = camera.lastTickPosZ + (camera.posZ - camera.lastTickPosZ) * partial;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        try {
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDepthMask(false);
+            GL11.glColor4f(.30f, 1f, .74f, 1f);
+            GL11.glLineWidth(3f);
+            RenderGlobal.drawOutlinedBoundingBox(
+                bounds.expand(.003, .003, .003)
+                    .getOffsetBoundingBox(-cx, -cy, -cz),
+                -1);
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+}
