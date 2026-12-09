@@ -2,6 +2,7 @@ package elinarcurios.waypoint;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -28,6 +29,39 @@ import elinarcurios.waypoint.WaypointPacket.Op;
 public final class WaypointServer {
 
     private static final Map<EntityPlayerMP, WaypointPacket> pending = new LinkedHashMap<>();
+
+    // At most one unsaved point per player. Only the server tick thread touches these records.
+    private static final Map<EntityPlayerMP, CreationOrigin> origins = new WeakHashMap<>();
+
+    private static final class CreationOrigin {
+
+        final int token, dim, parent, slot, x, y, z;
+        final float yaw, pitch;
+
+        CreationOrigin(EntityPlayerMP player, WaypointPacket request) {
+            token = request.token;
+            dim = player.dimension;
+            parent = request.parent;
+            slot = request.slot;
+            x = MathHelper.floor_double(player.posX);
+            y = MathHelper.floor_double(player.posY);
+            z = MathHelper.floor_double(player.posZ);
+            yaw = player.rotationYaw;
+            pitch = player.rotationPitch;
+        }
+
+        boolean matches(WaypointPacket request) {
+            return token == request.token && dim == request.dim && parent == request.parent && slot == request.slot;
+        }
+
+        NBTTagCompound preview() {
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setInteger("x", x);
+            tag.setInteger("y", y);
+            tag.setInteger("z", z);
+            return tag;
+        }
+    }
 
     static synchronized void enqueue(EntityPlayerMP player, WaypointPacket request) {
         pending.put(player, request);
@@ -71,10 +105,14 @@ public final class WaypointServer {
                 book = new WaypointBook(key);
                 storage.setData(key, book);
             }
-            if (req.op == Op.OPEN) status = "";
-            else if (req.revision != book.revision) status = "stale";
+            if (req.op == Op.OPEN) {
+                origins.remove(player);
+                status = "";
+            } else if (req.revision != book.revision) status = "stale";
             else status = apply(player, book, req);
-            if (req.op == Op.OPEN || status.equals("stale") || status.isEmpty()) {
+            if (req.op == Op.BEGIN_ADD && status.isEmpty()) snapshot = origins.get(player)
+                .preview();
+            else if (req.op == Op.OPEN || status.equals("stale") || status.isEmpty()) {
                 snapshot = new NBTTagCompound();
                 book.writeToNBT(snapshot);
                 snapshot.setBoolean("undo", book.canUndo());
@@ -88,6 +126,26 @@ public final class WaypointServer {
         boolean folder = q.op == Op.FOLDER;
         if (q.icon >= WaypointBook.ICON_COUNT || q.name.length() > 48) return "invalid";
         switch (q.op) {
+            case BEGIN_ADD:
+                origins.remove(p);
+                if (p.dimension != q.dim) return "dimension";
+                if (!WaypointBook.validPosition(p.posX, p.posY, p.posZ)) return "invalid";
+                origins.put(p, new CreationOrigin(p, q));
+                return "";
+            case ADD_FROM_ORIGIN:
+                CreationOrigin origin = origins.get(p);
+                if (p.dimension != q.dim) return "dimension";
+                if (origin == null || !origin.matches(q)) return "stale";
+                n = book.add(origin.dim, origin.parent, origin.slot, q.name, q.icon, false);
+                if (n == null) return "slot";
+                n.x = origin.x;
+                n.y = origin.y;
+                n.z = origin.z;
+                n.yaw = origin.yaw;
+                n.pitch = origin.pitch;
+                n.itemIcon = q.itemIcon;
+                origins.remove(p);
+                break;
             case HOME_HERE:
             case ADD:
             case FOLDER:

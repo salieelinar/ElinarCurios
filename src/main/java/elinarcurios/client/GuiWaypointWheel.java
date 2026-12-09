@@ -62,6 +62,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     private static final int ICON_COLUMNS = 10, ICONS_PER_PAGE = 60, CELL_WIDTH = 24, CELL_HEIGHT = 20;
     private int iconPage, firstIconRow, thumbGrab = -1;
     private boolean inventoryPalette;
+    private final int[] creationPosition = new int[3];
     private WaypointItemIcon itemIcon;
     private final Map<WaypointItemIcon, ItemStack> iconStacks = new WeakHashMap<>();
     private final java.util.Set<ItemStack> failedRenders = java.util.Collections
@@ -107,6 +108,14 @@ public final class GuiWaypointWheel extends GuiScreen {
             mc.displayGuiScreen(null);
             return;
         }
+        if (pendingAction == Op.BEGIN_ADD && reply.status.isEmpty()) {
+            creationPosition[0] = reply.snapshot.getInteger("x");
+            creationPosition[1] = reply.snapshot.getInteger("y");
+            creationPosition[2] = reply.snapshot.getInteger("z");
+            form = Op.ADD;
+            buildForm(null);
+            return;
+        }
         if (reply.snapshot != null) {
             book.readFromNBT(reply.snapshot);
             canUndo = reply.snapshot.getBoolean("undo");
@@ -146,7 +155,7 @@ public final class GuiWaypointWheel extends GuiScreen {
 
     private WaypointPacket request(Op op) {
         WaypointPacket q = new WaypointPacket();
-        q.op = op;
+        q.op = op == Op.ADD ? Op.ADD_FROM_ORIGIN : op;
         q.token = token;
         q.revision = book.revision;
         q.dim = dim;
@@ -995,13 +1004,17 @@ public final class GuiWaypointWheel extends GuiScreen {
     }
 
     private void openForm(Op op, Node n, int slot) {
-        form = op;
         selectedSlot = slot;
         selectedId = n == null ? 0 : n.id;
         inventoryPalette = false;
         itemIcon = n == null ? null : n.itemIcon;
         icon = n == null ? (op == Op.FOLDER ? 7 : 0) : n.icon;
         revealIcon();
+        if (op == Op.ADD) {
+            send(request(Op.BEGIN_ADD));
+            return;
+        }
+        form = op;
         buildForm(null);
     }
 
@@ -1320,15 +1333,18 @@ public final class GuiWaypointWheel extends GuiScreen {
             if (inventoryPalette) drawInventory(mx, my);
             else drawPalette(mx, my);
             entryIcon(icon, itemIcon, x + 136, y + panelHeight() - 69, 16);
-            if (fields.length == 4 || form == Op.ADD && mc.thePlayer != null) {
+            if (fields.length == 4 || form == Op.ADD) {
                 String[] labels = { "X", tr("height"), "Z" };
                 for (int i = 0; i < labels.length; i++) {
                     int column = x + 10 + i * 85;
                     drawString(fontRendererObj, labels[i], column, y + panelHeight() - 59, 0xb7c8d9);
                     if (form == Op.ADD) {
-                        double value = i == 0 ? mc.thePlayer.posX
-                            : i == 1 ? mc.thePlayer.boundingBox.minY : mc.thePlayer.posZ;
-                        drawString(fontRendererObj, compact(value), column, y + panelHeight() - 45, 0xe0e9f1);
+                        drawString(
+                            fontRendererObj,
+                            Integer.toString(creationPosition[i]),
+                            column,
+                            y + panelHeight() - 45,
+                            0xe0e9f1);
                     }
                 }
             }
