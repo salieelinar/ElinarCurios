@@ -33,6 +33,7 @@ public class KeyInputHandler {
     /** Rising-edge latches for the two backpack hotkeys (both are polled physically). */
     private boolean lastOpenBagKeyDown;
     private boolean lastOpenOverlayKeyDown;
+    private boolean lastWaypointKeyDown;
 
     @SubscribeEvent
     public void onPlayerTick(final TickEvent.PlayerTickEvent event) {
@@ -71,7 +72,16 @@ public class KeyInputHandler {
         final boolean openOverlayPressed = openOverlayDown && !lastOpenOverlayKeyDown;
         lastOpenOverlayKeyDown = openOverlayDown;
 
+        final int waypointKey = KeyBindings.waypoints.getKeyCode();
+        final boolean waypointDown = waypointKey < 0
+            ? waypointKey >= -100 && waypointKey + 100 < org.lwjgl.input.Mouse.getButtonCount()
+                && org.lwjgl.input.Mouse.isButtonDown(waypointKey + 100)
+            : isKeyDown(KeyBindings.waypoints);
+        final boolean waypointPressed = waypointDown && !lastWaypointKeyDown;
+        lastWaypointKeyDown = waypointDown;
+
         if (player == null || player.isDead) return;
+        if (waypointPressed) GuiWaypointWheel.open(mc);
         if (openBagPressed) openBackpackGui(mc, player);
         if (openOverlayPressed) toggleBackpackOverlay(mc);
     }

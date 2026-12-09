@@ -72,6 +72,8 @@ import elinarcurios.recipe.ReactorCoreRecipes;
 import elinarcurios.recipe.UniversalManaPoolRecipes;
 import elinarcurios.recipe.WirelessBatteryRecipes;
 import elinarcurios.util.PeaceTotemHandler;
+import elinarcurios.waypoint.WaypointPacket;
+import elinarcurios.waypoint.WaypointServer;
 
 public class CommonProxy {
 
@@ -274,6 +276,11 @@ public class CommonProxy {
         net.registerMessage(BagOverlayBuffPacket.class, BagOverlayBuffPacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(BagOverlaySyncPacket.Handler.class, BagOverlaySyncPacket.class, ids[0]++, Side.CLIENT);
         net.registerMessage(BagAppearancePacket.Handler.class, BagAppearancePacket.class, ids[0]++, Side.CLIENT);
+        net.registerMessage(WaypointPacket.Handler.class, WaypointPacket.class, ids[0]++, Side.SERVER);
+        net.registerMessage(WaypointPacket.Receiver.class, WaypointPacket.Reply.class, ids[0]++, Side.CLIENT);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new WaypointServer());
     }
 
     public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, boolean worn) {}
@@ -361,6 +368,8 @@ public class CommonProxy {
 
     /** Server -> client floating backpack overlay snapshot (client-only implementation). */
     public void handleBagOverlaySync(final BagOverlaySyncPacket message) {}
+
+    public void receiveWaypoints(final WaypointPacket.Reply reply) {}
 
     public EntityPlayer getPlayerEntity(final MessageContext context) {
         return context.getServerHandler().playerEntity;

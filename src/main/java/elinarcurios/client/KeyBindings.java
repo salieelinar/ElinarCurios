@@ -8,6 +8,11 @@ public class KeyBindings {
 
     private static final String KEYS_CATEGORY = "keys.elinarcurios.category";
 
+    public static final KeyBinding waypoints = new KeyBinding(
+        "keys.elinarcurios.waypoints",
+        Keyboard.KEY_NONE,
+        KEYS_CATEGORY);
+
     /**
      * 「打开无尽背包」: no GUI open -&gt; open the full backpack GUI (the one merged with the
      * player inventory).

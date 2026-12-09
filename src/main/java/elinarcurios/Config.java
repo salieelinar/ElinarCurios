@@ -6,6 +6,8 @@ import net.minecraftforge.common.config.Configuration;
 
 public final class Config {
 
+    public static int waypointWheelScale;
+
     /** Horizontal radius (blocks) of the Peace Totem's anti-spawn ellipsoid. */
     public static int peaceTotemRangeHorizontal;
 
@@ -132,6 +134,13 @@ public final class Config {
         // which is toggled from the backpack GUI; no backpack options yet.
         final Configuration config = new Configuration(new File("config" + File.separatorChar + "ElinarCurios.cfg"));
         configFile = config;
+        waypointWheelScale = config.getInt(
+            "waypointWheelScale",
+            "client",
+            85,
+            65,
+            100,
+            "Waypoint wheel size as a percentage of the original radius (client display only).");
         peaceTotemRangeHorizontal = config.getInt(
             "peaceTotemRangeHorizontal",
             Configuration.CATEGORY_GENERAL,

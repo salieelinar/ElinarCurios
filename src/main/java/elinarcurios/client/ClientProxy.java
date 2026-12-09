@@ -58,6 +58,7 @@ public final class ClientProxy extends CommonProxy {
         }
         ClientRegistry.registerKeyBinding(KeyBindings.openBag);
         ClientRegistry.registerKeyBinding(KeyBindings.openBagOverlay);
+        ClientRegistry.registerKeyBinding(KeyBindings.waypoints);
         FMLCommonHandler.instance()
             .bus()
             .register(new KeyInputHandler());
@@ -162,6 +163,15 @@ public final class ClientProxy extends CommonProxy {
     @Override
     public void handleBagOverlaySync(final BagOverlaySyncPacket message) {
         BagOverlayState.onSync(message);
+    }
+
+    @Override
+    public void receiveWaypoints(final elinarcurios.waypoint.WaypointPacket.Reply reply) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(
+            () -> {
+                if (mc.currentScreen instanceof GuiWaypointWheel) ((GuiWaypointWheel) mc.currentScreen).receive(reply);
+            });
     }
 
     @Override
