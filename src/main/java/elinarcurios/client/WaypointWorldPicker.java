@@ -39,6 +39,10 @@ public final class WaypointWorldPicker {
         }
     }
 
+    boolean isPicking() {
+        return editor != null;
+    }
+
     private void clear() {
         editor = null;
         world = null;

@@ -59,6 +59,11 @@ public final class ClientProxy extends CommonProxy {
         ClientRegistry.registerKeyBinding(KeyBindings.openBag);
         ClientRegistry.registerKeyBinding(KeyBindings.openBagOverlay);
         ClientRegistry.registerKeyBinding(KeyBindings.waypoints);
+        ClientRegistry.registerKeyBinding(KeyBindings.honeycomb);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(WaypointHud.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(WaypointHud.INSTANCE);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(WaypointWorldPicker.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
@@ -167,12 +172,14 @@ public final class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void receiveWaypoints(final elinarcurios.waypoint.WaypointPacket.Reply reply) {
+    public void receiveWaypoints(final net.minecraft.network.INetHandler connection,
+        final elinarcurios.waypoint.WaypointPacket.Reply reply) {
         final Minecraft mc = Minecraft.getMinecraft();
-        mc.func_152344_a(
-            () -> {
-                if (mc.currentScreen instanceof GuiWaypointWheel) ((GuiWaypointWheel) mc.currentScreen).receive(reply);
-            });
+        mc.func_152344_a(() -> {
+            if (mc.getNetHandler() != connection || mc.thePlayer == null) return;
+            WaypointHud.INSTANCE.receive(mc, reply);
+            if (mc.currentScreen instanceof GuiWaypointWheel) ((GuiWaypointWheel) mc.currentScreen).receive(reply);
+        });
     }
 
     @Override

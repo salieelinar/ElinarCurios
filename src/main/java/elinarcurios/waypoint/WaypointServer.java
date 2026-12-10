@@ -8,7 +8,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.AxisAlignedBB;
@@ -21,7 +20,6 @@ import net.minecraftforge.common.DimensionManager;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import elinarcurios.ElinarCurios;
-import elinarcurios.item.ItemInfiniteBackpack;
 import elinarcurios.util.BagUtils;
 import elinarcurios.waypoint.WaypointBook.Node;
 import elinarcurios.waypoint.WaypointPacket.Op;
@@ -64,7 +62,8 @@ public final class WaypointServer {
     }
 
     static synchronized void enqueue(EntityPlayerMP player, WaypointPacket request) {
-        pending.put(player, request);
+        // A background read can wait. Never displace a wheel edit or teleport in the same tick.
+        if (request.op != Op.HUD_SYNC || !pending.containsKey(player)) pending.put(player, request);
     }
 
     private static synchronized Map<EntityPlayerMP, WaypointPacket> drain() {
@@ -86,11 +85,7 @@ public final class WaypointServer {
     }
 
     public static boolean hasBag(EntityPlayer player) {
-        if (BagUtils.isWearingInfiniteBackpack(player)) return true;
-        for (ItemStack stack : player.inventory.mainInventory) {
-            if (ItemInfiniteBackpack.isInfiniteBackpack(stack) && stack.stackSize > 0) return true;
-        }
-        return false;
+        return BagUtils.waypointBag(player) != null;
     }
 
     private static void handle(EntityPlayerMP player, WaypointPacket req) {
@@ -108,7 +103,8 @@ public final class WaypointServer {
             if (req.op == Op.OPEN) {
                 origins.remove(player);
                 status = "";
-            } else if (req.revision != book.revision) status = "stale";
+            } else if (req.op == Op.HUD_SYNC) status = "";
+            else if (req.revision != book.revision) status = "stale";
             else status = apply(player, book, req);
             if (req.op == Op.BEGIN_ADD && status.isEmpty()) snapshot = origins.get(player)
                 .preview();
@@ -231,6 +227,9 @@ public final class WaypointServer {
                         if (n.folder) return "invalid";
                         book.home = n.id;
                         break;
+                    case HUD_GO:
+                        if (n.dim != p.dimension || q.dim != p.dimension) return "dimension";
+                        return n.folder ? "invalid" : teleport(p, n);
                     case GO:
                         return n.folder ? "invalid" : teleport(p, n);
                     default:

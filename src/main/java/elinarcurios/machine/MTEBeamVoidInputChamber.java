@@ -433,9 +433,7 @@ public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IB
         return new String[] {
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.0"),
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.1"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.4") };
+            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.2") };
     }
 
     @Override

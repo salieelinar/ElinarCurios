@@ -478,10 +478,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
     public String[] getDescription() {
         return new String[] {
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.0"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.1"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.4") };
+            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.1") };
     }
 
     /** 不接普通物品/流体管道。 */

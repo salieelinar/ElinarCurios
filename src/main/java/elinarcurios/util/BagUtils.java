@@ -33,6 +33,16 @@ public final class BagUtils {
         return getWornInfiniteBackpack(player) != null;
     }
 
+    public static ItemStack waypointBag(EntityPlayer player) {
+        ItemStack worn = getWornInfiniteBackpack(player);
+        if (worn != null) return worn;
+        ItemStack held = player.getHeldItem();
+        if (ItemInfiniteBackpack.isInfiniteBackpack(held) && held.stackSize > 0) return held;
+        for (ItemStack stack : player.inventory.mainInventory)
+            if (ItemInfiniteBackpack.isInfiniteBackpack(stack) && stack.stackSize > 0) return stack;
+        return null;
+    }
+
     /** Client-side wearing check (the property is synced on equip/unequip/login). */
     public static boolean clientIsWearingInfiniteBackpack(final EntityPlayer player) {
         return isWearingInfiniteBackpack(player);

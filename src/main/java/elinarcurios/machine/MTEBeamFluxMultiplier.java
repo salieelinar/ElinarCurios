@@ -433,10 +433,7 @@ public class MTEBeamFluxMultiplier extends MTEHatchInputBeamline {
 
     @Override
     public String[] getDescription() {
-        return new String[] { EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamflux.desc.0"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamflux.desc.1"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamflux.desc.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamflux.desc.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamflux.desc.4") };
+        return new String[] {
+            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamflux.desc.0") };
     }
 }

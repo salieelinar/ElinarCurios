@@ -133,15 +133,7 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     private UUID storageId;
 
     public MTEBeamVoidStorage(int aID, String aName, String aNameRegional, int aTier) {
-        super(
-            aID,
-            aName,
-            aNameRegional,
-            aTier,
-            0,
-            new String[] { EnumChatFormatting.GRAY + "存 19 种束流粒子，每种上限 9223372036854775807。",
-                EnumChatFormatting.GRAY + "闪存左键本方块 → 右键输入仓 / 输出仓即可绑定。", EnumChatFormatting.GRAY + "本身不产粒子，只做收 / 存 / 发。",
-                EnumChatFormatting.GRAY + "拆掉时库存会跟着掉落物走，重新放下不丢。", EnumChatFormatting.DARK_GRAY + "不存能量/焦点：输出仓上单独设。" });
+        super(aID, aName, aNameRegional, aTier, 0, storageDescription());
     }
 
     /** 反序列化 / 客户端重建用。 */
@@ -551,12 +543,15 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
 
     @Override
     public String[] getDescription() {
+        return storageDescription();
+    }
+
+    private static String[] storageDescription() {
         return new String[] {
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.storage.0"),
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.storage.1"),
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.storage.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.storage.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.storage.4") };
+            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.storage.3") };
     }
 
     // ------------------------------------------------------------------

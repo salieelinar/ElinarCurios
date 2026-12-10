@@ -245,11 +245,7 @@ elinardetector.chat.linked=已绑定到样板总成
 
 # ---- 束流倍流器（2026-11-07 新增：正面进/背面出，通量 1x~32768x） ----
 gt.blockmachines.elinar.machine.beam_flux_multiplier.name=束流倍流器
-elinarcurios.beamflux.desc.0=正面接束流管输入、背面接束流管输出（扳手点哪个面，哪个面变正面）
-elinarcurios.beamflux.desc.1=右键设置通量倍率：1x ~ 32768x（回车生效）
-elinarcurios.beamflux.desc.2=只乘通量（rate），能量/聚焦/粒子类型原样透传
-elinarcurios.beamflux.desc.3=可串联；输出通量封顶 2147483647
-elinarcurios.beamflux.desc.4=上游必须有束流输出仓，且整条束流线是一条直线
+elinarcurios.beamflux.desc.0=测试用产品，自行体会
 
 # ---- 可调式流体输入仓（2026-11-13 并入 ElinarInputHatch） ----
 gt.blockmachines.elinar.machine.input_hatch_adjustable.name=可调式流体输入仓
@@ -286,26 +282,17 @@ elinarcurios.beamvoid.chat.storage_saved=已把束流虚空存储器的识别码
 elinarcurios.beamvoid.chat.linked=已绑定束流虚空存储器
 elinarcurios.beamvoid.chat.unlinked=已解除绑定
 elinarcurios.beamvoid.chat.no_link=这枚闪存里没有束流虚空存储器的坐标（先用它左键存储器）
-elinarcurios.beamvoid.desc.storage.0=存 19 种束流粒子，每种上限 9223372036854775807。
-elinarcurios.beamvoid.desc.storage.1=闪存左键本方块 → 右键输入仓 / 输出仓即可绑定。
-elinarcurios.beamvoid.desc.storage.2=本身不产粒子：只负责收、存、发。
-elinarcurios.beamvoid.desc.storage.3=拆掉时库存跟着掉落物走，重新放下不丢。
-elinarcurios.beamvoid.desc.storage.4=不存能量/焦点：在输出仓上单独设。
-elinarcurios.beamvoid.desc.input.0=装在多方块的「束流输出仓」位置（LHC 的过滤出束位也认）。
-elinarcurios.beamvoid.desc.input.1=绑定存储器后，收到的束流立刻入库；19 种粒子全收。
-elinarcurios.beamvoid.desc.input.2=未绑定 = 原版过滤型出束仓（照常往管道推，不吞料）。
-elinarcurios.beamvoid.desc.input.3=闪存左键存储器 → 右键本仓绑定；潜行右键解绑。
-elinarcurios.beamvoid.desc.input.4=GT 束流每秒一包，所以每秒最多收一包。
-elinarcurios.beamvoid.desc.output.0=装在多方块的「束流输入仓」位置（LHC / 加速器 / 靶室都认）。
-elinarcurios.beamvoid.desc.output.1=每秒发一包：选 1 种粒子，填能量(eV) 与通量(粒子/秒)。
-elinarcurios.beamvoid.desc.output.2=聚焦固定 99；能量按 eV 填，内部换算成 keV。
-elinarcurios.beamvoid.desc.output.3=随机器/随红石两个开关（或关系）：机器开机或收到红石信号才发束流。
-elinarcurios.beamvoid.desc.output.4=闪存左键存储器 → 右键本仓绑定；潜行右键解绑。
-elinarcurios.beamvoid.desc.chamber.0=1×1 单方块，正面接束流管，把束流倒进存储器。
-elinarcurios.beamvoid.desc.chamber.1=绑定存储器后收到即入库；19 种粒子全收。
-elinarcurios.beamvoid.desc.chamber.2=未绑定：只显示收到的束流，不入库。
-elinarcurios.beamvoid.desc.chamber.3=闪存左键存储器 → 右键本方块绑定；潜行右键解绑。
-elinarcurios.beamvoid.desc.chamber.4=存储器搬家后会自动重连（按 UUID）。
+elinarcurios.beamvoid.desc.storage.0=存储所有基本粒子，单种上限为 Long.MAX_VALUE
+elinarcurios.beamvoid.desc.storage.1=手持闪存左键点击存储器记录绑定信息，再右键点击对应的束流虚空仓室完成绑定
+elinarcurios.beamvoid.desc.storage.2=拆除不清零
+elinarcurios.beamvoid.desc.storage.3=本机器后续会考虑改为多方块
+elinarcurios.beamvoid.desc.input.0=将束流粒子存入存储器内，通过闪存绑定存储器
+elinarcurios.beamvoid.desc.input.1=本机器后续会考虑改为多方块
+elinarcurios.beamvoid.desc.output.0=从存储器内抽取粒子，通过闪存绑定存储器
+elinarcurios.beamvoid.desc.output.1=本机器后续会考虑改为多方块
+elinarcurios.beamvoid.desc.chamber.0=单方块版束流虚空输入仓
+elinarcurios.beamvoid.desc.chamber.1=将束流粒子存入存储器内，通过闪存绑定存储器
+elinarcurios.beamvoid.desc.chamber.2=本机器后续会考虑改为多方块
 elinarcurios.clear.blocked=无尽背包已保护该玩家的物品栏，/clear 已取消。
 
 # ---- 混沌之源（2026-11-29：9 个原版龙蛋压缩而成，全部源质各 256，只在 LES 提炼） ----
@@ -375,9 +362,18 @@ elinarcurios.wheel.nature=自然与魔法
 elinarcurios.wheel.animals=动物
 elinarcurios.wheel.height=Y（高度）
 elinarcurios.wheel.depth=文件夹最多可嵌套 %s 层。
+
 elinarcurios.wheel.worldPick=世界选择
 elinarcurios.wheel.inventoryPick=物品栏选择
 elinarcurios.wheel.builtins=返回内置图标
 elinarcurios.wheel.pickHint=左键选择准星处的方块，右键或 Esc 返回
 elinarcurios.wheel.noBlockIcon=该方块没有物品图标，请选择其他方块或右键返回
 elinarcurios.wheel.iconUnavailable=无法读取此物品的图标，请选择其他物品。
+
+keys.elinarcurios.honeycomb=蜂窝传送（按住扫描）
+elinarcurios.config.hudRange=蜂窝扫描距离
+elinarcurios.config.hudIdleMarkers=平时显示传送点位标
+elinarcurios.config.unlimited=无限远
+elinarcurios.hud.scan=按住扫描键后滚轮调整感应圈
+elinarcurios.hud.pick=左键传送 · 右键取消
+elinarcurios.hud.pages=%s / %s 页 · 滚轮翻页

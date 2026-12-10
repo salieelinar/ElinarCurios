@@ -2,22 +2,16 @@ package elinarcurios.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
-import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
-import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -49,9 +43,6 @@ public final class GuiWaypointWheel extends GuiScreen {
         DELETE
     }
 
-    private static final ResourceLocation SYMBOLS = new ResourceLocation(
-        "elinarcurios",
-        "textures/gui/waypoint_symbols.png");
     private static final int SPARK = 224, PLUS = 225, PENCIL = 226, TRASH = 227, MOVE = 228, PIN = 229;
     private static final int[] MODE_ICONS = { SPARK, PLUS, PENCIL };
     private static final String[] MODE_LABELS = { "go", "new", "edit" };
@@ -64,13 +55,11 @@ public final class GuiWaypointWheel extends GuiScreen {
     private boolean inventoryPalette;
     private final int[] creationPosition = new int[3];
     private WaypointItemIcon itemIcon;
-    private final Map<WaypointItemIcon, ItemStack> iconStacks = new WeakHashMap<>();
-    private final java.util.Set<ItemStack> failedRenders = java.util.Collections
-        .newSetFromMap(new WeakHashMap<ItemStack, Boolean>());
+    private final WaypointIcons icons = new WaypointIcons();
     private int pinTarget = -1;
     private static int nextToken;
     private final int token = ++nextToken;
-    private final WaypointBook book = new WaypointBook("client");
+    private final WaypointBook book = WaypointHud.INSTANCE.book;
     private final List<Integer> dimensions = new ArrayList<>();
     private Page page = Page.ROOT;
     private Op mode = Op.GO, form;
@@ -117,7 +106,6 @@ public final class GuiWaypointWheel extends GuiScreen {
             return;
         }
         if (reply.snapshot != null) {
-            book.readFromNBT(reply.snapshot);
             canUndo = reply.snapshot.getBoolean("undo");
             ready = true;
             if (page == Page.ACTIONS && !book.nodes.containsKey(selectedId)) page = Page.SLOTS;
@@ -319,33 +307,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     }
 
     private String fit(String value, int pixels) {
-        if (fontRendererObj.getStringWidth(value) <= pixels) return value;
-        int available = pixels - fontRendererObj.getStringWidth("…");
-        if (available <= 0) return fontRendererObj.trimStringToWidth("…", pixels);
-        int end = value.length();
-        int suffix = value.offsetByCodePoints(end, -Math.min(2, value.codePointCount(0, end)));
-        if (Character.isDigit(value.codePointAt(suffix))) {
-            while (suffix > 0 && Character.isDigit(value.codePointBefore(suffix))) {
-                suffix = value.offsetByCodePoints(suffix, -1);
-            }
-            String numbered = value.substring(suffix);
-            int numberWidth = fontRendererObj.getStringWidth(numbered);
-            if (numberWidth > available && numberWidth <= pixels) return numbered;
-        }
-        int tailSpace = Math
-            .min(available, Math.max(available / 2, fontRendererObj.getStringWidth(value.substring(suffix))));
-        int start = end;
-        while (start > 0) {
-            int previous = value.offsetByCodePoints(start, -1);
-            if (fontRendererObj.getStringWidth(value.substring(previous)) > tailSpace) break;
-            start = previous;
-        }
-        String tail = value.substring(start);
-        String prefix = fontRendererObj
-            .trimStringToWidth(value, Math.max(0, pixels - fontRendererObj.getStringWidth("…" + tail)));
-        if (!prefix.isEmpty() && Character.isHighSurrogate(prefix.charAt(prefix.length() - 1)))
-            prefix = prefix.substring(0, prefix.length() - 1);
-        return prefix + "…" + tail;
+        return WaypointIcons.fit(fontRendererObj, value, pixels);
     }
 
     private int inner(int i) {
@@ -438,79 +400,6 @@ public final class GuiWaypointWheel extends GuiScreen {
             mix(0x101327, tint, hot ? .64f : dimmed ? .06f : .24f));
     }
 
-    private void iconAt(int index, int cx, int cy, int size) {
-        if (index < 0 || size < 3) return;
-        mc.getTextureManager()
-            .bindTexture(SYMBOLS);
-        GL11.glColor4f(1, 1, 1, 1);
-        func_152125_a(cx - size / 2, cy - size / 2, (index % 16) * 32, (index / 16) * 32, 32, 32, size, size, 512, 512);
-    }
-
-    private boolean drawStack(ItemStack stack, int cx, int cy, int size) {
-        if (stack == null || failedRenders.contains(stack)) return false;
-        int modelDepth = GL11.glGetInteger(GL11.GL_MODELVIEW_STACK_DEPTH);
-        int attribDepth = GL11.glGetInteger(GL11.GL_ATTRIB_STACK_DEPTH);
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glPushMatrix();
-        float oldZ = itemRender.zLevel;
-        try {
-            GL11.glTranslatef(cx - size / 2f, cy - size / 2f, 100);
-            GL11.glScalef(size / 16f, size / 16f, 1);
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glColor4f(1, 1, 1, 1);
-            RenderHelper.enableGUIStandardItemLighting();
-            itemRender.renderItemAndEffectIntoGUI(fontRendererObj, mc.getTextureManager(), stack, 0, 0);
-            return true;
-        } catch (RuntimeException | LinkageError | AssertionError e) {
-            failedRenders.add(stack);
-            // Forge renderers can fail between startDrawing and draw, or while a nested matrix is pushed.
-            try {
-                Tessellator.instance.draw();
-            } catch (IllegalStateException ignored) {
-                // No pending vertices.
-            }
-            GL11.glMatrixMode(GL11.GL_MODELVIEW);
-            for (int depth = GL11.glGetInteger(GL11.GL_MODELVIEW_STACK_DEPTH); depth > modelDepth + 1; depth--)
-                GL11.glPopMatrix();
-            for (int depth = GL11.glGetInteger(GL11.GL_ATTRIB_STACK_DEPTH); depth > attribDepth + 1; depth--)
-                GL11.glPopAttrib();
-            return false;
-        } finally {
-            itemRender.zLevel = oldZ;
-            GL11.glPopMatrix();
-            GL11.glPopAttrib();
-        }
-    }
-
-    private void entryIcon(int fallback, WaypointItemIcon item, int cx, int cy, int size) {
-        if (item != null && item.faceSprite() != null) {
-            IIcon sprite = mc.getTextureMapBlocks()
-                .getAtlasSprite(item.faceSprite());
-            if (sprite != null && !"missingno".equals(sprite.getIconName())) {
-                int color = item.color();
-                mc.getTextureManager()
-                    .bindTexture(TextureMap.locationBlocksTexture);
-                GL11.glColor4ub((byte) (color >> 16), (byte) (color >> 8), (byte) color, (byte) 255);
-                drawTexturedModelRectFromIcon(cx - size / 2, cy - size / 2, sprite, size, size);
-                GL11.glColor4f(1, 1, 1, 1);
-                return;
-            }
-        } else if (item != null) {
-            if (!iconStacks.containsKey(item)) {
-                ItemStack stack = null;
-                try {
-                    stack = item.stack();
-                } catch (RuntimeException | LinkageError | AssertionError ignored) {
-                    // A removed or incompatible mod item uses the built-in icon.
-                }
-                iconStacks.put(item, stack);
-            }
-            if (drawStack(iconStacks.get(item), cx, cy, size)) return;
-            iconStacks.put(item, null);
-        }
-        iconAt(fallback, cx, cy, size);
-    }
-
     private void tool(int i, Part action, double a, double b, boolean hot) {
         boolean inside = action == Part.EDIT;
         int in = inside ? inner(i) + 1 : outer(i) - band(i);
@@ -521,7 +410,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         double angle = Math.toRadians((a + b) / 2);
         int r = (in + out) / 2;
-        iconAt(
+        icons.iconAt(
             inside ? PENCIL : action == Part.MOVE ? MOVE : TRASH,
             width / 2 + (int) (Math.cos(angle) * r),
             height / 2 + (int) (Math.sin(angle) * r),
@@ -594,7 +483,7 @@ public final class GuiWaypointWheel extends GuiScreen {
             int sym = symbol(i);
             int size = dual() ? Math.min(controls ? 13 : 17, Math.max(0, out - in - 12)) : Math.min(30, radius() / 5);
             if (size >= 8 && sym >= 0) {
-                entryIcon(sym, page == Page.SLOTS && slots[i] != null ? slots[i].itemIcon : null, x, y - 5, size);
+                icons.entryIcon(sym, page == Page.SLOTS && slots[i] != null ? slots[i].itemIcon : null, x, y - 5, size);
                 y += size / 2 + 2;
             }
             drawCenteredString(
@@ -636,10 +525,10 @@ public final class GuiWaypointWheel extends GuiScreen {
         if (dragId != 0 && book.nodes.containsKey(dragId)) {
             Node n = book.nodes.get(dragId);
             detail = tr("placing", n.name);
-            entryIcon(n.icon, n.itemIcon, mx + 10, my - 9, 14);
+            icons.entryIcon(n.icon, n.itemIcon, mx + 10, my - 9, 14);
         }
         if (pinDrag != null) {
-            iconAt(PIN, mx + 9, my - 8, 14);
+            icons.iconAt(PIN, mx + 9, my - 8, 14);
             detail = tr("pinHint");
         }
         if (pinTarget >= 0) detail = tr("choosePin");
@@ -725,7 +614,7 @@ public final class GuiWaypointWheel extends GuiScreen {
                 x += omitted ? skipGap : gap;
             }
             Crumb crumb = trail.get(i);
-            entryIcon(crumb.symbol, crumb.item, x + 5, 9, 10);
+            icons.entryIcon(crumb.symbol, crumb.item, x + 5, 9, 10);
             drawString(fontRendererObj, crumb.label, x + 12, 5, 0xf1e9ff);
             x += crumb.pixels;
         }
@@ -1126,8 +1015,8 @@ public final class GuiWaypointWheel extends GuiScreen {
             drawRect(x, y, x + pitch - 1, y + pitch - 1, hovered == slot ? 0xff6ee7b7 : 0xff39465d);
             drawRect(x + 1, y + 1, x + pitch - 2, y + pitch - 2, 0xff21293c);
             ItemStack stack = mc.thePlayer.inventory.getStackInSlot(slot);
-            if (stack != null && !drawStack(stack, x + pitch / 2, y + pitch / 2, Math.min(16, pitch - 3)))
-                iconAt(0, x + pitch / 2, y + pitch / 2, Math.min(16, pitch - 3));
+            if (stack != null && !icons.drawStack(stack, x + pitch / 2, y + pitch / 2, Math.min(16, pitch - 3)))
+                icons.iconAt(0, x + pitch / 2, y + pitch / 2, Math.min(16, pitch - 3));
         }
     }
 
@@ -1205,7 +1094,7 @@ public final class GuiWaypointWheel extends GuiScreen {
                 tx + CELL_WIDTH - 3,
                 ty + CELL_HEIGHT - 3,
                 itemIcon == null && id == icon ? 0xff1c574a : 0xff21293c);
-            iconAt(id, tx + (CELL_WIDTH - 2) / 2, ty + (CELL_HEIGHT - 2) / 2, 16);
+            icons.iconAt(id, tx + (CELL_WIDTH - 2) / 2, ty + (CELL_HEIGHT - 2) / 2, 16);
         }
         drawRect(x + 244, y, x + 252, y + trackHeight(), 0xff263048);
         drawRect(x + 245, thumbY(), x + 251, thumbY() + thumbHeight(), thumbGrab >= 0 ? 0xffa7f3d0 : 0xff669a9b);
@@ -1308,7 +1197,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         drawRect(x, y + start, x + 272, y + end, 0xff000000 | mix(0x29314a, tint, .35f));
         drawRect(x + 1, y + start + 1, x + 271, y + end - 1, 0xff151a2b);
         drawRect(x + 1, y + start + 1, x + 271, y + start + 3, 0xff000000 | tint);
-        iconAt(deleting ? TRASH : form == Op.EDIT ? PENCIL : PLUS, x + 16, y + start + 13, 13);
+        icons.iconAt(deleting ? TRASH : form == Op.EDIT ? PENCIL : PLUS, x + 16, y + start + 13, 13);
         String heading = deleting ? tr("delete")
             : tr(
                 form.name()
@@ -1332,7 +1221,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         } else if (!deleting) {
             if (inventoryPalette) drawInventory(mx, my);
             else drawPalette(mx, my);
-            entryIcon(icon, itemIcon, x + 136, y + panelHeight() - 69, 16);
+            icons.entryIcon(icon, itemIcon, x + 136, y + panelHeight() - 69, 16);
             if (fields.length == 4 || form == Op.ADD) {
                 String[] labels = { "X", tr("height"), "Z" };
                 for (int i = 0; i < labels.length; i++) {

@@ -676,10 +676,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     public String[] getDescription() {
         return new String[] {
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.0"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.1"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.4") };
+            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.1") };
     }
 
     @Override

@@ -30,7 +30,9 @@ public final class WaypointPacket implements IMessage {
         SET_HOME,
         GO,
         BEGIN_ADD,
-        ADD_FROM_ORIGIN
+        ADD_FROM_ORIGIN,
+        HUD_SYNC,
+        HUD_GO
     }
 
     public Op op;
@@ -148,7 +150,7 @@ public final class WaypointPacket implements IMessage {
 
         @Override
         public IMessage onMessage(Reply reply, MessageContext ctx) {
-            if (ctx.side.isClient()) ElinarCurios.proxy.receiveWaypoints(reply);
+            if (ctx.side.isClient()) ElinarCurios.proxy.receiveWaypoints(ctx.netHandler, reply);
             return null;
         }
     }

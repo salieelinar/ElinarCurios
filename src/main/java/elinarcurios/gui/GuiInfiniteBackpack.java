@@ -293,7 +293,8 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private int valueSettingAt(final int mouseX, final int mouseY) {
         if (mouseX < panelX() + VALUE_BOX_X || mouseX >= panelX() + VALUE_BOX_X + VALUE_BOX_WIDTH) return -1;
         for (int id = 0; id < BagSettings.COUNT; id++) {
-            if (BagSettings.pageOf(id) != configPage || BagSettings.isBoolean(id)
+            if (BagSettings.pageOf(id) != configPage || id == BagSettings.HUD_RANGE
+                || BagSettings.isBoolean(id)
                 || !BackpackBuffHandler.isAvailable(id)) continue;
             if (mouseY >= rowY(id) && mouseY < rowY(id) + 12) return id;
         }
@@ -369,7 +370,8 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         if (BagSettings.isBoolean(settingId)) {
             next = current != 0F ? 0F : 1F;
         } else {
-            final float step = BagSettings.step(settingId) * (isShiftKeyDown() ? 10F : 1F);
+            final float step = BagSettings.step(settingId)
+                * (isShiftKeyDown() && settingId != BagSettings.HUD_RANGE ? 10F : 1F);
             next = action == 1 ? current + step : current - step;
         }
         final float stored = BagSettings.set(bag, settingId, next);
@@ -598,6 +600,10 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     }
 
     private String valueLabel(final int id, final float value) {
+        if (id == BagSettings.HUD_RANGE) {
+            int range = BagSettings.hudRange(value);
+            return range == Integer.MAX_VALUE ? I18n.format("elinarcurios.config.unlimited") : Integer.toString(range);
+        }
         if (id == BagSettings.ITEM_MAGNET_RADIUS && value == 0F) return stateLabel(false);
         if (BagSettings.pageOf(id) == 1) return String.format(java.util.Locale.ROOT, "%.1f", value);
         return Integer.toString(Math.round(value));

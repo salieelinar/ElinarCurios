@@ -365,7 +365,8 @@ public class CommonProxy {
     /** Server -> client floating backpack overlay snapshot (client-only implementation). */
     public void handleBagOverlaySync(final BagOverlaySyncPacket message) {}
 
-    public void receiveWaypoints(final WaypointPacket.Reply reply) {}
+    public void receiveWaypoints(final net.minecraft.network.INetHandler connection,
+        final WaypointPacket.Reply reply) {}
 
     public EntityPlayer getPlayerEntity(final MessageContext context) {
         return context.getServerHandler().playerEntity;
