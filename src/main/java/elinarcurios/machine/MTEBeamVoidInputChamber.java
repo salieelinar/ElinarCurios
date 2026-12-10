@@ -19,6 +19,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import elinarcurios.beam.BeamVoidLink;
 import elinarcurios.gui.BeamVoidInputGui;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.util.GTUtility;
@@ -40,6 +41,7 @@ import gtnhlanth.common.hatch.MTEHatchInputBeamline;
  * 收到包后每 tick 检查一次：绑定存储器就<b>立刻入库并清空自己</b>；未绑定则把包留在自己身上只做显示
  * （这样绑定的那一刻还能把这包收进去）。19 种粒子全收、不过滤。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IBeamVoidCollector, IBeamVoidHatch {
 
     private static final String NBT_LINK = "elinarBeamVoidLink";

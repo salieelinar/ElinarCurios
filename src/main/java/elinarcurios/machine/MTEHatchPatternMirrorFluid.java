@@ -48,6 +48,7 @@ import gregtech.common.tileentities.machines.ISmartInputHatch;
  * 装配线流体侧同样是"第 m 个输入仓 ↔ {@code recipe.mFluidInputs[m]}"
  * （见 {@code GTRecipe.RecipeAssemblyLine#maxParallelCalculatedByInputFluids} / {@code consumeInputFluids}）。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchPatternMirrorFluid extends MTEHatchInput implements IPatternMirror, ISmartInputHatch {
 
     /** 格号上限（真正有几格由样板决定，界面上显示）。 */

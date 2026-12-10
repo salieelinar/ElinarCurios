@@ -63,6 +63,7 @@ import gtnhlanth.common.hatch.MTEHatchOutputBeamline;
  * clamp 到 {@link Integer#MAX_VALUE}（所以串联虽然允许，但超过上限后没有意义）。
  * 每 20 tick 才有一包，GUI 读数因此每秒刷新一次。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEBeamFluxMultiplier extends MTEHatchInputBeamline {
 
     /** 倍率范围（芷若 2026-11-07 拍板：32768 上限）。 */

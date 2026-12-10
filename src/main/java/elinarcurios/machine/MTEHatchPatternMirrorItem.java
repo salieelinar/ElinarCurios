@@ -49,6 +49,7 @@ import gregtech.common.tileentities.machines.ISmartInputHatch;
  * 第 {@code slotIndex} 格缓冲的堆交出去；装配线消耗时执行 {@code item.stackSize -= n}，
  * 改的就是总成里的那个对象 —— 不需要任何物品搬运，也不存在"投递到一半失败"的事务问题。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchPatternMirrorItem extends MTEHatchInputBus implements IPatternMirror, ISmartInputHatch {
 
     /** 格号上限：镜像方案下不按装配线 16 格写死，留足余量（真正有几格由样板决定，界面上显示）。 */

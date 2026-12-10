@@ -186,6 +186,26 @@ alap.chat.auto_index=已按装配线位置自动识别为第 %s 格
 
 # ---- 高级装配线（由 ElinarAssemblyLine 独立验证版 0.1.1 并入，2026-10-18） ----
 gt.blockmachines.elinar.machine.high_tier_assemblyline.name=高级装配线
+elinarcurios.htal.operation=沿用装配线的运行逻辑，可并行处理配方，LuV 基础并行为 64
+elinarcurios.htal.parallel.voltage=从 LuV 开始，能源仓平均电压每升一级，并行上限变为原来的 4 倍
+elinarcurios.htal.energy=支持多 A 能源仓和激光仓
+elinarcurios.htal.parallel.hatch=支持并行仓，安装后以并行仓设定的并行数为准
+elinarcurios.htal.structure.controller=首段第 3 层
+elinarcurios.htal.structure.data=首段以外的格栅机械方块处
+elinarcurios.htal.structure.energy=第 4 层的机械方块处
+elinarcurios.htal.structure.side=第 1 层两侧的机械方块处
+elinarcurios.htal.structure.bus=每段底部中央
+elinarcurios.htal.structure.output=末段第 1 层的机械方块处
+elinarcurios.htal.structure.glass=任意等级的玻璃
+elinarcurios.htal.structure.grate=格栅机械方块
+elinarcurios.htal.structure.steel=坚固钢机械方块
+elinarcurios.htal.structure.line=装配线机械方块
+elinarcurios.htal.structure.assembler=组装机机械方块
+elinarcurios.htal.structure.layer4=第 4 层：空气｜坚固钢机械方块、能源仓或并行仓｜空气
+elinarcurios.htal.structure.layer3=第 3 层：格栅机械方块｜组装机机械方块｜格栅机械方块
+elinarcurios.htal.structure.layer2=第 2 层：玻璃｜装配线机械方块｜玻璃
+elinarcurios.htal.structure.layer1=第 1 层：坚固钢机械方块｜输入总线｜坚固钢机械方块
+elinarcurios.htal.structure.length=最多 16 段，每增加一段可多接收一种配方物品
 gt.blockmachines.elinar.machine.comprehensive_mining_plant.name=综合采掘工厂
 elinarinfminer.gui.title=综合采掘工厂
 elinarinfminer.gui.parallel.title=并行 / 产出模式
@@ -194,7 +214,18 @@ elinarinfminer.gui.parallel.limits=矿石 1~48000 / 流体 0~2000
 elinarinfminer.gui.mode=产出模式
 elinarinfminer.gui.ore=矿石并行
 elinarinfminer.gui.fluid=流体并行
-gt.blockmachines.elinar.machine.comprehensive_mining_plant.tooltip=综合资源采集集合体\n每一并行消耗32768EU/t（LuV）\n矿石并行 64矿石/秒\n流体并行 一权重/秒\n产出模式 mod1 实时 / mod2 汇集 / mod3 结算\n放置连接个人无线网络，通过AE输出资源\n自带区块加载，服务器重启后自动恢复
+elinarcurios.miner.desc.type=采掘工厂
+elinarcurios.miner.desc.summary=综合资源采集集合体
+elinarcurios.miner.desc.power=每一并行消耗32768EU/t（LuV）
+elinarcurios.miner.desc.ore=矿石并行 64矿石/秒
+elinarcurios.miner.desc.fluid=流体并行 一权重/秒
+elinarcurios.miner.desc.modes=三种产出模式（GUI 并行面板切换，或 /Elinar setore mod1~3）：
+elinarcurios.miner.desc.realtime=mod1 实时：每秒结算直接倾倒进 AE
+elinarcurios.miner.desc.gather=mod2 汇集：每秒产进缓存，每 %s 秒批量倾倒
+elinarcurios.miner.desc.settle=mod3 结算：每 %s 秒才结算产出并倾倒
+elinarcurios.miner.desc.interval=倾倒间隔见配置项 infMinerFlushSeconds
+elinarcurios.miner.desc.network=放置连接个人无线网络，通过AE输出资源
+elinarcurios.miner.desc.chunk=自带区块加载，服务器重启后自动恢复
 
 # ---- StructureLib 全息投影仪取料兼容（2026-10-26） ----
 structurelib.sortedregistry.inventoryproviders.6500-infinite-backpack=无尽背包

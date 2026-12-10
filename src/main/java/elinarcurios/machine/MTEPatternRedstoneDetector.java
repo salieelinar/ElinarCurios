@@ -19,6 +19,7 @@ import elinarcurios.gui.PatternRedstoneDetectorGui;
 import elinarcurios.mirror.PatternMirrorSource;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTETieredMachineBlock;
@@ -64,6 +65,7 @@ import gregtech.common.tileentities.machines.RecipeCheckReason;
  * {@code pushPattern} 成功时都会回调 watcher（{@code scheduleRecipeCheckImmediate()}），**推料那一刻直接重置
  * 倒计时**，与轮询相位无关。轮询仍然保留：负责「手动放料」这类不触发事件的路径，以及判断总成是否还在。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEPatternRedstoneDetector extends MTETieredMachineBlock implements IHatchWatcher {
 
     /** 默认保持 5 秒（她只定了范围，没指定默认值）。 */

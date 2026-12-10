@@ -12,6 +12,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
@@ -69,6 +70,7 @@ import mcp.mobius.waila.api.IWailaDataAccessor;
  * <p>
  * 控制器单方块即可成型，直接使用 GT 的 MTEMultiBlockBaseGui。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTEComprehensiveMiningPlant>
     implements IGridProxyable, IActionHost, ISurvivalConstructable {
 
@@ -376,18 +378,19 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         int flush = Math.max(1, flushIntervalSeconds());
-        return new MultiblockTooltipBuilder().addMachineType("Miner, CMP")
-            .addInfo("综合资源采集集合体")
-            .addInfo("每一并行消耗32768EU/t（LuV）")
-            .addInfo("矿石并行 64矿石/秒")
-            .addInfo("流体并行 一权重/秒")
-            .addInfo("三种产出模式（GUI 并行面板切换，或 /Elinar setore mod1~3）：")
-            .addInfo(" mod1 实时：每秒结算直接倾倒进 AE")
-            .addInfo(" mod2 汇集：每秒产进缓存，每 " + flush + " 秒批量倾倒")
-            .addInfo(" mod3 结算：每 " + flush + " 秒才结算产出并倾倒")
-            .addInfo("倾倒间隔见 config: infMinerFlushSeconds")
-            .addInfo("放置连接个人无线网络，通过AE输出资源")
-            .addInfo("自带区块加载，服务器重启后自动恢复")
+        return new MultiblockTooltipBuilder()
+            .addMachineType(StatCollector.translateToLocal("elinarcurios.miner.desc.type"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.summary"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.power"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.ore"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.fluid"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.modes"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.realtime"))
+            .addInfo(StatCollector.translateToLocalFormatted("elinarcurios.miner.desc.gather", flush))
+            .addInfo(StatCollector.translateToLocalFormatted("elinarcurios.miner.desc.settle", flush))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.interval"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.network"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.chunk"))
             .toolTipFinisher("Elinar");
     }
 

@@ -7,6 +7,7 @@ import net.minecraft.util.StatCollector;
 import bartworks.common.tileentities.tiered.MTERadioHatch;
 import elinarcurios.Config;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 
@@ -30,6 +31,7 @@ import gregtech.api.metatileentity.MetaTileEntity;
  * {@code decayTime}，其余时候它是不变的；记录“上一次的原始值”即可判断是否被重设，
  * 避免 NBT 读档后把已经放大过的值再乘一次。客户端不参与缩放（父类逻辑本来就只在服务端跑）。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEAdvancedRadioHatch extends MTERadioHatch {
 
     /** 默认倍率：原版消耗周期 × 10000（= 消耗速度万分之一）。 */

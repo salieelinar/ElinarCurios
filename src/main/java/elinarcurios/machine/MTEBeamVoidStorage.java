@@ -59,6 +59,7 @@ import gtnhlanth.common.beamline.Particle;
  * <b>拆除保留库存</b>（她选的方案）：{@link #setItemNBT} 把数量写进掉落物，重新放下时 GT 会把
  * 这份 NBT 灌回新方块（{@code BaseMetaTileEntity#loadMetaTileNBT}），库存不丢。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVoidHatch {
 
     /** 粒子种类数（GT5U 的 Particle 固定 19 种，id 0~18）。 */

@@ -9,6 +9,7 @@
   "client": [
     "MixinLatexSuitPlayerSkin",
     "MixinGuiScreen",
+    "MixinTooltipSignatureFont",
     "MixinTileEntityRendererDispatcherGoggles",
     "MixinRenderEventHandlerGoggles",
     "MixinGSClientEventHandler"

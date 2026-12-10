@@ -297,11 +297,6 @@ public class CommonProxy {
             // 菲涅尔透镜:8 玻璃板围 1 块 IC2 中子反射板。
             FresnelLensRecipes.register();
         }
-        // 高级装配线:机器本体在 preInit 由 ElinarMachines 注册,这里只补配方
-        // (原型配方,搬到 ElinarCurios 后保持与独立验证版一致;正式平衡配方另行替换)。
-        if (Loader.isModLoaded("gregtech")) {
-            HighTierAssemblyLineRecipes.register();
-        }
         // 寰宇魔法池：1 普通池 + 8 混沌之源；Botania 的 ModBlocks.pool 在 init 阶段已就绪。
         if (Loader.isModLoaded("Botania")) {
             UniversalManaPoolRecipes.register();
@@ -313,6 +308,7 @@ public class CommonProxy {
         if (Loader.isModLoaded("gregtech")) {
             // 混沌之源：9 龙蛋 → 1，UV 电压 / 60 秒（格雷压缩机配方）。
             ChaosOriginRecipes.register();
+            HighTierAssemblyLineRecipes.register();
         }
         // StructureLib 的「多方块机器全息投影仪」在生存自动搭建时通过 InventoryUtility 的注册表
         // 寻找方块来源。把无尽背包注册进去（穿在身上 / 放在物品栏两种形态都覆盖）。

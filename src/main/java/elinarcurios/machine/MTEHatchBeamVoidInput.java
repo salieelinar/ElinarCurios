@@ -45,6 +45,7 @@ import gtnhlanth.common.beamline.Particle;
  * <p>
  * <b>未绑定时</b>退化成一个原版过滤型出束仓（照常沿正面射线把束流推给下游管道），不会把料吞掉。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
     implements IBeamVoidHatch, IBeamVoidCollector {
 

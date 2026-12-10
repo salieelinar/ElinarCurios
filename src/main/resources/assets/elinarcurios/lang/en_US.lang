@@ -190,6 +190,26 @@ alap.chat.auto_index=Slot index auto-detected from the assembly line position ->
 
 # ---- high-tier assembly line (merged from the ElinarAssemblyLine standalone 0.1.1, 2026-10-18) ----
 gt.blockmachines.elinar.machine.high_tier_assemblyline.name=High-Tier Assembly Line
+elinarcurios.htal.operation=Processes recipes like an Assembly Line, with 64 base parallels at LuV
+elinarcurios.htal.parallel.voltage=Starting at LuV, each tier of average input voltage quadruples the parallel limit
+elinarcurios.htal.energy=Supports multi-amp energy hatches and laser hatches
+elinarcurios.htal.parallel.hatch=An installed Parallel Controller Hatch sets the parallel limit
+elinarcurios.htal.structure.controller=First slice, layer 3
+elinarcurios.htal.structure.data=Any grate casing after the first slice
+elinarcurios.htal.structure.energy=Any casing on layer 4
+elinarcurios.htal.structure.side=Any side casing on layer 1
+elinarcurios.htal.structure.bus=Bottom center of each slice
+elinarcurios.htal.structure.output=Any casing on layer 1 of the last slice
+elinarcurios.htal.structure.glass=Any tiered glass
+elinarcurios.htal.structure.grate=Grate Machine Casing
+elinarcurios.htal.structure.steel=Solid Steel Machine Casing
+elinarcurios.htal.structure.line=Assembly Line Casing
+elinarcurios.htal.structure.assembler=Assembler Machine Casing
+elinarcurios.htal.structure.layer4=Layer 4: Air | Solid Steel Machine Casing, Energy Hatch or Parallel Controller Hatch | Air
+elinarcurios.htal.structure.layer3=Layer 3: Grate Machine Casing | Assembler Machine Casing | Grate Machine Casing
+elinarcurios.htal.structure.layer2=Layer 2: Tiered glass | Assembly Line Casing | Tiered glass
+elinarcurios.htal.structure.layer1=Layer 1: Solid Steel Machine Casing | Input Bus | Solid Steel Machine Casing
+elinarcurios.htal.structure.length=Up to 16 slices, each allowing one more recipe item input
 gt.blockmachines.elinar.machine.comprehensive_mining_plant.name=Comprehensive Mining Plant
 elinarinfminer.gui.title=Comprehensive Mining Plant
 elinarinfminer.gui.parallel.title=Parallel / Output Mode
@@ -198,7 +218,18 @@ elinarinfminer.gui.parallel.limits=Ore 1~48000 / Fluid 0~2000
 elinarinfminer.gui.mode=Output mode
 elinarinfminer.gui.ore=Ore Parallel
 elinarinfminer.gui.fluid=Fluid Parallel
-gt.blockmachines.elinar.machine.comprehensive_mining_plant.tooltip=Comprehensive Resource Harvester\n32768 EU/t per parallel (LuV)\nOre: 64 ores/s per parallel\nFluid: 1 weight/s per parallel\nModes: mod1 realtime / mod2 gather / mod3 settle\nPlace to join your wireless EU network; outputs via AE\nKeeps its chunk loaded and recovers after a server restart
+elinarcurios.miner.desc.type=Miner, CMP
+elinarcurios.miner.desc.summary=Comprehensive Resource Harvester
+elinarcurios.miner.desc.power=32768 EU/t per parallel (LuV)
+elinarcurios.miner.desc.ore=Ore: 64 ores/s per parallel
+elinarcurios.miner.desc.fluid=Fluid: 1 weight/s per parallel
+elinarcurios.miner.desc.modes=Select an output mode in the parallel panel or with /Elinar setore mod1~3
+elinarcurios.miner.desc.realtime=mod1 realtime: sends output to AE every second
+elinarcurios.miner.desc.gather=mod2 gather: buffers output each second and sends it every %s seconds
+elinarcurios.miner.desc.settle=mod3 settle: calculates and sends output every %s seconds
+elinarcurios.miner.desc.interval=The output interval is set by infMinerFlushSeconds
+elinarcurios.miner.desc.network=Place to join your wireless EU network; outputs via AE
+elinarcurios.miner.desc.chunk=Keeps its chunk loaded and recovers after a server restart
 
 # ---- StructureLib hologram projector item source (2026-10-26) ----
 structurelib.sortedregistry.inventoryproviders.6500-infinite-backpack=Infinite Backpack

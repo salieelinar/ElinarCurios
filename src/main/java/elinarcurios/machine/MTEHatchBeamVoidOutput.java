@@ -20,6 +20,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import elinarcurios.beam.BeamVoidLink;
 import elinarcurios.gui.BeamVoidOutputGui;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -62,6 +63,7 @@ import gtnhlanth.common.tileentity.MTETargetChamber;
  * </ul>
  * 另外对束流合成器会读它的 {@code getBufferMap()} 算剩余空间，<b>缓存满就一颗粒子都不发</b>。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBeamVoidHatch {
 
     /** 输出聚焦恒定值（芷若 2026-11-14 定：99）。 */
