@@ -17,10 +17,13 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.InputEvent.KeyInputEvent;
 import elinarcurios.waypoint.WaypointItemIcon;
 
 public final class WaypointWorldPicker {
@@ -56,8 +59,21 @@ public final class WaypointWorldPicker {
     @SubscribeEvent
     public void openGui(GuiOpenEvent event) {
         if (editor == null || event.gui == null) return;
-        if (event.gui instanceof GuiIngameMenu) event.gui = editor;
+        if (event.gui instanceof GuiIngameMenu && Display.isActive() && escapePressed()) return;
         clear();
+    }
+
+    private static boolean escapePressed() {
+        return Keyboard.getEventKey() == Keyboard.KEY_ESCAPE && Keyboard.getEventKeyState();
+    }
+
+    @SubscribeEvent
+    public void keyInput(KeyInputEvent event) {
+        if (editor == null || !escapePressed()) return;
+        clear();
+        // Vanilla pauses single-player audio after opening the menu. Close it during the same key event to resume it.
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen instanceof GuiIngameMenu) mc.displayGuiScreen(null);
     }
 
     private MovingObjectPosition target(Minecraft mc, float partial) {

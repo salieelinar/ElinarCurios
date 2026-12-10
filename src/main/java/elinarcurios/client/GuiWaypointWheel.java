@@ -1320,8 +1320,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     @Override
     protected void keyTyped(char c, int key) {
         if (key == Keyboard.KEY_ESCAPE) {
-            if (waiting || form == null && page == Page.ROOT) mc.displayGuiScreen(null);
-            else back();
+            mc.displayGuiScreen(null);
             return;
         }
         if (waiting) return;

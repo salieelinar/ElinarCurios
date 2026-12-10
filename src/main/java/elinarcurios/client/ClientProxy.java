@@ -67,6 +67,9 @@ public final class ClientProxy extends CommonProxy {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(WaypointWorldPicker.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
+            .register(WaypointWorldPicker.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
             .register(new KeyInputHandler());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new BackRenderHandler());
         // 无尽背包浮窗:Forge 事件(绘制/鼠标/键盘)与 FML 事件(tick)分属两条总线,同一个实例都挂。

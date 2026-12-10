@@ -366,7 +366,7 @@ elinarcurios.wheel.depth=Folders can be nested up to %s levels deep.
 elinarcurios.wheel.worldPick=Pick from world
 elinarcurios.wheel.inventoryPick=Pick from inventory
 elinarcurios.wheel.builtins=Built-in icons
-elinarcurios.wheel.pickHint=Select a block with left click. Right click or Esc to return.
+elinarcurios.wheel.pickHint=Left click to select a block. Right click to return to the editor. Esc to close the wheel.
 elinarcurios.wheel.noBlockIcon=No item icon for this block. Choose another or right click to return.
 elinarcurios.wheel.iconUnavailable=Cannot use this item as an icon.
 
