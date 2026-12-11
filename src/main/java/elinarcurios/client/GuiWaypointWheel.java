@@ -1,5 +1,6 @@
 package elinarcurios.client;
 
+import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,6 +14,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MathHelper;
 
+import org.lwjgl.BufferUtils;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
@@ -72,6 +74,10 @@ public final class GuiWaypointWheel extends GuiScreen {
     private Node[] slots = new Node[24];
     private String status = "";
     private GuiTextField[] fields = new GuiTextField[0];
+    private final WheelTile[][] tiles = new WheelTile[24][Part.values().length];
+    private final FloatBuffer tiltMatrix = BufferUtils.createFloatBuffer(16);
+    private double tiltX, tiltY;
+    private long tiltTime;
 
     private static String tr(String key, Object... args) {
         return I18n.format("elinarcurios.wheel." + key, args);
@@ -253,16 +259,50 @@ public final class GuiWaypointWheel extends GuiScreen {
         return dual() ? 24 : page == Page.CHOICE && mode == Op.EDIT ? 2 : 3;
     }
 
+    private void updateTilt(int mx, int my) {
+        int dx = mx - width / 2, dy = my - height / 2;
+        double normalization = Math.max(radius(), Math.hypot(dx, dy));
+        long now = System.nanoTime();
+        double seconds = tiltTime == 0 ? 0 : Math.min(.05, (now - tiltTime) * 1e-9);
+        tiltTime = now;
+        double blend = -Math.expm1(-seconds / .095);
+        // At the rim, the near side grows by at most 2.7%. The wheel origin remains fixed.
+        tiltX += (.026 * dx / normalization - tiltX) * blend;
+        tiltY += (.026 * dy / normalization - tiltY) * blend;
+    }
+
+    private void applyTilt(int cx, int cy) {
+        tiltMatrix.put(0, 1)
+            .put(5, 1)
+            .put(10, 1)
+            .put(15, 1);
+        tiltMatrix.put(3, (float) (-tiltX / radius()))
+            .put(7, (float) (-tiltY / radius()));
+        GL11.glTranslatef(cx, cy, 0);
+        GL11.glMultMatrix(tiltMatrix);
+        GL11.glTranslatef(-cx, -cy, 0);
+    }
+
+    private double pointerScale(double dx, double dy) {
+        return 1 / (1 + (tiltX * dx + tiltY * dy) / radius());
+    }
+
     private int hit(int x, int y) {
-        int dx = x - width / 2, dy = y - height / 2;
+        double dx = x - width / 2, dy = y - height / 2;
+        double scale = pointerScale(dx, dy);
+        dx *= scale;
+        dy *= scale;
         double r = Math.hypot(dx, dy);
-        if (r < centerRadius()) return -2;
+        if (r <= centerRadius() - tileGap() / 2) return -2;
         if (r > radius()) return -1;
         double angle = (Math.toDegrees(Math.atan2(dy, dx)) + 360) % 360;
         for (int i = 0; i < count(); i++) {
             if (dual() && (r < middleRadius()) != (i < 8)) continue;
             double[] b = bounds(i);
-            if ((angle - b[0] + 360) % 360 < b[1] - b[0]) return i;
+            if ((angle - b[0] + 360) % 360 < b[1] - b[0]) {
+                Part target = partAt(i, dx, dy);
+                return tile(i, target).contains(dx, dy) ? i : -1;
+            }
         }
         return -1;
     }
@@ -292,7 +332,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         return mode == Op.ADD || mode == Op.FOLDER ? "+" : "";
     }
 
-    private static void arc(int x, int y, int inner, int outer, double a, double b, int color) {
+    private static void arc(int x, int y, double inner, double outer, double a, double b, int color) {
         Tessellator t = Tessellator.instance;
         t.startDrawing(GL11.GL_TRIANGLE_STRIP);
         t.setColorRGBA_I(color, 235);
@@ -319,17 +359,23 @@ public final class GuiWaypointWheel extends GuiScreen {
     }
 
     private int band(int i) {
-        return Math.max(6, Math.min(21, (outer(i) - inner(i)) / 5));
+        int thickness = outer(i) - inner(i);
+        return Math.min(thickness / 3, Math.max(6, Math.min(21, thickness / 5)));
     }
 
     private boolean hasTools(int i) {
-        if (mode != Op.EDIT || dragId != 0 || pinDrag != null || !dual()) return false;
+        if (mode != Op.EDIT || dragId != 0 || pinDrag != null || !dual() || band(i) < 2) return false;
         return page == Page.SLOTS ? slots[i] != null : picker(i) != null;
     }
 
     private Part part(int i, int x, int y) {
+        double dx = x - width / 2, dy = y - height / 2;
+        double scale = pointerScale(dx, dy);
+        return partAt(i, dx * scale, dy * scale);
+    }
+
+    private Part partAt(int i, double dx, double dy) {
         if (i < 0 || !hasTools(i)) return Part.BODY;
-        int dx = x - width / 2, dy = y - height / 2;
         double r = Math.hypot(dx, dy);
         if (page == Page.SLOTS && r < inner(i) + band(i)) return Part.EDIT;
         if (r < outer(i) - band(i)) return Part.BODY;
@@ -377,7 +423,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         return id == 0 ? 19 : id == -1 ? 11 : id == 28 ? 18 : id == 7 ? 12 : 20;
     }
 
-    private static int mix(int from, int to, float amount) {
+    static int mix(int from, int to, float amount) {
         int result = 0;
         for (int shift = 0; shift <= 16; shift += 8) {
             int a = (from >> shift) & 255, b = (to >> shift) & 255;
@@ -386,30 +432,53 @@ public final class GuiWaypointWheel extends GuiScreen {
         return result;
     }
 
-    private void slice(int in, int out, double start, double end, int tint, boolean hot, boolean dimmed) {
-        int cx = width / 2, cy = height / 2;
-        double gap = dual() ? .55 : .8;
-        arc(cx, cy, in, out, start + gap, end - gap, mix(0x162034, tint, hot ? .99f : dimmed ? .17f : .64f));
-        arc(
-            cx,
-            cy,
-            in + 1,
-            out - 1,
-            start + gap + .35,
-            end - gap - .35,
-            mix(0x101327, tint, hot ? .64f : dimmed ? .06f : .24f));
+    private double tileGap() {
+        return Math.max(1, Math.min(3.5, radius() * .016));
     }
 
-    private void tool(int i, Part action, double a, double b, boolean hot) {
+    private WheelTile tile(int i, Part part) {
+        int in = inner(i), out = outer(i);
+        double[] angles = bounds(i);
+        double start = angles[0], end = angles[1];
+        if (hasTools(i)) {
+            if (part == Part.EDIT) out = in + band(i);
+            else if (part == Part.BODY) {
+                if (page == Page.SLOTS) in += band(i);
+                out -= band(i);
+            } else {
+                in = out - band(i);
+                if (part == Part.DELETE) start = (start + end) / 2;
+                else if (page == Page.SLOTS || i < 8) end = (start + end) / 2;
+            }
+        }
+        double gap = tileGap();
+        WheelTile cached = tiles[i][part.ordinal()];
+        if (cached == null || cached.inner != in
+            || cached.outer != out
+            || cached.start != start
+            || cached.end != end
+            || cached.gap != gap) {
+            cached = new WheelTile(in, out, start, end, gap);
+            tiles[i][part.ordinal()] = cached;
+        }
+        return cached;
+    }
+
+    private void slice(WheelTile tile, int tint, boolean hot, boolean dimmed) {
+        int fill = mix(0x101327, tint, hot ? .60f : dimmed ? .07f : .26f);
+        int light = mix(0x4d526a, tint, hot ? .88f : dimmed ? .16f : .65f);
+        tile.draw(width / 2, height / 2, fill, light, mix(0x111525, tint, dimmed ? .10f : .30f));
+    }
+
+    private void tool(int i, Part action, boolean hot) {
         boolean inside = action == Part.EDIT;
-        int in = inside ? inner(i) + 1 : outer(i) - band(i);
-        int out = inside ? inner(i) + band(i) : outer(i) - 1;
+        WheelTile tile = tile(i, action);
         int tint = inside ? GREEN : action == Part.MOVE ? BLUE : RED;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        slice(in, out, a, b, tint, hot, false);
+        slice(tile, tint, hot, false);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        double angle = Math.toRadians((a + b) / 2);
-        int r = (in + out) / 2;
+        double angle = Math.toRadians((tile.start + tile.end) / 2);
+        int r = (tile.inner + tile.outer) / 2;
         icons.iconAt(
             inside ? PENCIL : action == Part.MOVE ? MOVE : TRASH,
             width / 2 + (int) (Math.cos(angle) * r),
@@ -428,6 +497,7 @@ public final class GuiWaypointWheel extends GuiScreen {
             drawForm(mx, my, partial);
             return;
         }
+        updateTilt(mx, my);
         int hover = hit(mx, my), cx = width / 2, cy = height / 2;
         updateDragNavigation(hover);
         Part active = part(hover, mx, my);
@@ -437,6 +507,8 @@ public final class GuiWaypointWheel extends GuiScreen {
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glPushMatrix();
+        applyTilt(cx, cy);
         int accent = page == Page.ROOT ? PURPLE : mode == Op.EDIT ? GOLD : mode == Op.GO ? PURPLE : GREEN;
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         arc(cx, cy, radius() + 1, radius() + 2, 0, 360, mix(0x172234, accent, .42f));
@@ -444,27 +516,25 @@ public final class GuiWaypointWheel extends GuiScreen {
             double[] b = bounds(i);
             boolean empty = dual() && label(i).isEmpty() && dragId == 0 && pinDrag == null;
             if (page == Page.SLOTS && slots[i] != null && slots[i].id == dragId) empty = true;
-            slice(inner(i) + 1, outer(i) - 1, b[0], b[1], color(i), i == hover, empty);
+            slice(tile(i, Part.BODY), color(i), i == hover && active == Part.BODY, empty);
             if (page == Page.SLOTS && slots[i] != null && slots[i].folder && !hasTools(i)) {
                 double mid = (b[0] + b[1]) / 2, tab = (b[1] - b[0]) * .15;
-                arc(cx, cy, outer(i) - 3, outer(i), mid - tab, mid + tab, GOLD);
+                double edge = outer(i) - tileGap() / 2;
+                arc(cx, cy, edge - Math.min(2, (outer(i) - inner(i)) / 4.0), edge, mid - tab, mid + tab, GOLD);
             }
         }
-        arc(cx, cy, 0, centerRadius() - 1, 0, 360, mix(0x172034, accent, .60f));
-        arc(cx, cy, 0, centerRadius() - 2, 0, 360, 0x15182b);
+        double hub = centerRadius() - tileGap() / 2;
+        arc(cx, cy, 0, hub, 0, 360, mix(0x172034, accent, .60f));
+        arc(cx, cy, 0, hub - 1, 0, 360, 0x15182b);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         for (int i = 0; i < count(); i++) {
             double[] b = bounds(i);
             double mid = (b[0] + b[1]) / 2;
             boolean controls = hasTools(i);
             if (controls) {
-                if (page == Page.SLOTS) tool(i, Part.EDIT, b[0], b[1], i == hover && active == Part.EDIT);
-                if (page == Page.DIMS && i >= 8) {
-                    tool(i, Part.MOVE, b[0], b[1], i == hover && active == Part.MOVE);
-                } else {
-                    tool(i, Part.MOVE, b[0], mid, i == hover && active == Part.MOVE);
-                    tool(i, Part.DELETE, mid, b[1], i == hover && active == Part.DELETE);
-                }
+                if (page == Page.SLOTS) tool(i, Part.EDIT, i == hover && active == Part.EDIT);
+                tool(i, Part.MOVE, i == hover && active == Part.MOVE);
+                if (page == Page.SLOTS || i < 8) tool(i, Part.DELETE, i == hover && active == Part.DELETE);
             }
             String name = label(i);
             if (name.isEmpty()) continue;
@@ -513,6 +583,7 @@ public final class GuiWaypointWheel extends GuiScreen {
             cx,
             cy + (line * 2 - visible + 1) * 5 - 4,
             0xffe7bc);
+        GL11.glPopMatrix();
         drawBreadcrumbs();
         String detail = subject;
         if (page == Page.SLOTS && hover >= 0 && slots[hover] != null) {

@@ -12,7 +12,8 @@ import elinarcurios.item.ItemInfiniteBackpack;
  *
  * <p>
  * Settings 0-11 are the original movement/perception page (page 1); 12-21 are the health + potion
- * page 2 (2 custom health values, 7 potion buffs and the miner light); page 3 contains passive effects.
+ * page 2 (2 custom health values, 7 potion buffs and the miner light). Page 3 contains passive effects,
+ * and page 4 contains waypoint settings.
  */
 public final class BagSettings {
 
@@ -95,11 +96,12 @@ public final class BagSettings {
         return id >= 0 && id < COUNT && BOOLEAN[id];
     }
 
-    /** GUI page of a setting: 1 = movement, 2 = health + leveled buffs + light, 3 = passive effects. */
+    /** GUI page of a setting: movement, health, passive effects, or warp matrix. */
     public static int pageOf(final int id) {
         if (id >= 0 && id <= NODES) return 1;
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
-        if (id >= BUFF_WELL_FED && id <= HUD_IDLE_MARKERS) return 3;
+        if (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS) return 3;
+        if (id >= HUD_RANGE && id <= HUD_IDLE_MARKERS) return 4;
         return 0;
     }
 
@@ -109,6 +111,7 @@ public final class BagSettings {
         if (page == 1) return id;
         if (page == 2) return id - HEALTH_BONUS;
         if (page == 3) return id - BUFF_WELL_FED;
+        if (page == 4) return id - HUD_RANGE;
         return 0;
     }
 
