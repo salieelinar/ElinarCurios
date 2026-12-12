@@ -29,9 +29,11 @@ import elinarcurios.waypoint.WaypointItemIcon;
 public final class WaypointWorldPicker {
 
     static final WaypointWorldPicker INSTANCE = new WaypointWorldPicker();
+    private static final int PICK_DISTANCE = 16;
     private GuiWaypointWheel editor;
     private WorldClient world;
     private boolean unavailable;
+    private float previewPartialTicks;
 
     void begin(Minecraft mc, GuiWaypointWheel screen) {
         mc.displayGuiScreen(null);
@@ -39,6 +41,7 @@ public final class WaypointWorldPicker {
             editor = screen;
             world = mc.theWorld;
             unavailable = false;
+            previewPartialTicks = 1;
         }
     }
 
@@ -80,18 +83,22 @@ public final class WaypointWorldPicker {
         if (mc.renderViewEntity == null || mc.theWorld != world
             || mc.thePlayer == null
             || mc.thePlayer.isDead
-            || mc.playerController == null
             || mc.currentScreen != null) return null;
-        Vec3 start = mc.renderViewEntity.getPosition(partial), look = mc.renderViewEntity.getLook(partial);
-        double reach = mc.playerController.getBlockReachDistance();
-        Vec3 end = start.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
+        Vec3 eye = mc.renderViewEntity.getPosition(partial);
+        Vec3 look = mc.renderViewEntity.getLook(partial);
+        // Vanilla can miss a face exactly at the ray endpoint. Trace slightly beyond it
+        // and enforce the actual distance to the first hit, keeping the original eye position.
+        double reach = PICK_DISTANCE + .01;
+        Vec3 end = eye.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
         MovingObjectPosition hit;
         try {
-            hit = world.rayTraceBlocks(start, end, true);
+            hit = world.rayTraceBlocks(eye.addVector(0, 0, 0), end, true);
         } catch (RuntimeException | LinkageError | AssertionError ignored) {
             return null;
         }
-        return hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK ? hit : null;
+        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK || hit.hitVec == null)
+            return null;
+        return eye.squareDistanceTo(hit.hitVec) <= PICK_DISTANCE * PICK_DISTANCE ? hit : null;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -102,7 +109,8 @@ public final class WaypointWorldPicker {
         Minecraft mc = Minecraft.getMinecraft();
         GuiWaypointWheel screen = editor;
         if (event.button == 0) {
-            MovingObjectPosition hit = target(mc, 1);
+            // Use the displayed camera interpolation even when moving across a block edge.
+            MovingObjectPosition hit = target(mc, previewPartialTicks);
             if (hit == null) return;
             Block block = world.getBlock(hit.blockX, hit.blockY, hit.blockZ);
             WaypointItemIcon icon = null;
@@ -133,8 +141,8 @@ public final class WaypointWorldPicker {
 
     @SubscribeEvent
     public void hint(RenderGameOverlayEvent.Text event) {
-        if (editor != null)
-            event.left.add(I18n.format("elinarcurios.wheel." + (unavailable ? "noBlockIcon" : "pickHint")));
+        if (editor != null) event.left
+            .add(I18n.format("elinarcurios.wheel." + (unavailable ? "noBlockIcon" : "pickHint"), PICK_DISTANCE));
     }
 
     @SubscribeEvent
@@ -142,6 +150,7 @@ public final class WaypointWorldPicker {
         if (editor == null) return;
         Minecraft mc = Minecraft.getMinecraft();
         float partial = event.partialTicks;
+        previewPartialTicks = partial;
         MovingObjectPosition hit = target(mc, partial);
         if (hit == null) return;
         int x = hit.blockX, y = hit.blockY, z = hit.blockZ;

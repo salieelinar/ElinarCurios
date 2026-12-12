@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.INetHandler;
@@ -25,6 +26,7 @@ import org.lwjgl.opengl.GL11;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.InputEvent.KeyInputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import elinarcurios.ElinarCurios;
 import elinarcurios.client.HoneycombLayout.Point;
@@ -210,6 +212,32 @@ public final class WaypointHud {
         return mc.renderViewEntity.rotationPitch * (mc.gameSettings.thirdPersonView == 2 ? -1 : 1);
     }
 
+    private boolean pointingAtCell() {
+        // Scan highlights the nearest cell even in a gap. Editing requires an actual hit.
+        return target != null && target.underCrosshair();
+    }
+
+    private void editTarget(Minecraft mc) {
+        if (!active || !ready
+            || phase == Phase.IDLE
+            || travelToken != 0
+            || !pointingAtCell()
+            || !canInteract(mc)
+            || mc.theWorld != world
+            || mc.thePlayer.dimension != dimension) return;
+        Node point = book.nodes.get(target.point.id);
+        if (point == null || point.folder || point.dim != dimension || BagUtils.waypointBag(mc.thePlayer) == null)
+            return;
+        GuiWaypointWheel.editFromHoneycomb(mc, point);
+    }
+
+    @SubscribeEvent
+    public void keyInput(KeyInputEvent event) {
+        int key = KeyBindings.honeycombEdit.getKeyCode();
+        if (key > 0 && Keyboard.getEventKey() == key && Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent())
+            editTarget(Minecraft.getMinecraft());
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void mouse(MouseEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -220,6 +248,11 @@ public final class WaypointHud {
             return;
         }
         if (!active || phase == Phase.IDLE || !canInteract(mc)) return;
+        if (event.button >= 0 && event.buttonstate && KeyBindings.honeycombEdit.getKeyCode() == event.button - 100) {
+            event.setCanceled(true);
+            editTarget(mc);
+            return;
+        }
         // Vanilla clamps pitch at the poles. Let the remaining mouse motion reach the far rows
         // of a locked grid when a player scans straight up or down a shaft.
         if (phase == Phase.LOCKED && event.dy != 0 && Math.abs(mc.thePlayer.rotationPitch) >= 89.99) {
@@ -415,6 +448,9 @@ public final class WaypointHud {
         if (target != null) {
             Node n = book.nodes.get(target.point.id);
             String label = n.name + "  " + Math.round(Math.sqrt(mc.thePlayer.getDistanceSq(n.x, n.y, n.z))) + " m";
+            int editKey = KeyBindings.honeycombEdit.getKeyCode();
+            if (editKey != Keyboard.KEY_NONE && pointingAtCell())
+                label += "   " + I18n.format("elinarcurios.hud.edit", GameSettings.getKeyDisplayString(editKey));
             centered(mc, label, bottom, 0xffffd985);
         }
         String hint = I18n.format("elinarcurios.hud." + (locked ? "pick" : "scan"));

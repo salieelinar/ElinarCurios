@@ -61,6 +61,7 @@ public final class ClientProxy extends CommonProxy {
         ClientRegistry.registerKeyBinding(KeyBindings.openBagOverlay);
         ClientRegistry.registerKeyBinding(KeyBindings.waypoints);
         ClientRegistry.registerKeyBinding(KeyBindings.honeycomb);
+        ClientRegistry.registerKeyBinding(KeyBindings.honeycombEdit);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(WaypointHud.INSTANCE);
         FMLCommonHandler.instance()
             .bus()

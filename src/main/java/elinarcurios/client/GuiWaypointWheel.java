@@ -66,6 +66,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     private Page page = Page.ROOT;
     private Op mode = Op.GO, form;
     private boolean ready, waiting, fromPicker, canUndo;
+    private boolean directEdit, ignoreOpeningRepeats;
     private Op pendingAction;
     private int dim, parent, sheet, selectedSlot, selectedId, icon, dragId, heldSlot = -1;
     private Integer pinDrag;
@@ -92,6 +93,19 @@ public final class GuiWaypointWheel extends GuiScreen {
         GuiWaypointWheel gui = new GuiWaypointWheel();
         mc.displayGuiScreen(gui);
         gui.send(gui.request(Op.OPEN));
+    }
+
+    static void editFromHoneycomb(Minecraft mc, Node point) {
+        // The HUD already has the book and revision. Save through the normal, revision-checked editor.
+        GuiWaypointWheel gui = new GuiWaypointWheel();
+        mc.displayGuiScreen(gui);
+        if (mc.currentScreen != gui) return;
+        gui.ready = true;
+        gui.directEdit = true;
+        gui.ignoreOpeningRepeats = true;
+        gui.mode = Op.EDIT;
+        gui.enter(point.dim, point.parent);
+        gui.openForm(Op.EDIT, point, point.slot);
     }
 
     public void receive(WaypointPacket.Reply reply) {
@@ -127,7 +141,11 @@ public final class GuiWaypointWheel extends GuiScreen {
         if (reply.status.isEmpty()) status = pendingAction == Op.OPEN ? "" : tr("saved");
         else if (reply.status.equals("depth")) status = tr("depth", WaypointBook.MAX_FOLDER_DEPTH);
         else status = tr(reply.status);
-        if (form != null && (reply.status.isEmpty() || reply.status.equals("stale"))) closeForm();
+        if (form != null && (reply.status.isEmpty() || reply.status.equals("stale"))) {
+            if (directEdit && reply.status.equals("stale"))
+                mc.thePlayer.addChatMessage(new ChatComponentTranslation("elinarcurios.wheel.stale"));
+            closeForm();
+        }
         if (page == Page.ACTIONS && (reply.status.isEmpty() || reply.status.equals("stale"))) page = Page.SLOTS;
     }
 
@@ -984,6 +1002,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         fields = new GuiTextField[0];
         buttonList.clear();
         Keyboard.enableRepeatEvents(false);
+        if (directEdit) mc.displayGuiScreen(null);
     }
 
     @Override
@@ -1345,6 +1364,7 @@ public final class GuiWaypointWheel extends GuiScreen {
             return;
         }
         if (b.id == 5) {
+            directEdit = false;
             closeForm();
             page = Page.ACTIONS;
             return;
@@ -1390,6 +1410,9 @@ public final class GuiWaypointWheel extends GuiScreen {
 
     @Override
     protected void keyTyped(char c, int key) {
+        // A held scan or edit key must not type into the focused name field.
+        if (ignoreOpeningRepeats && Keyboard.isRepeatEvent()) return;
+        ignoreOpeningRepeats = false;
         if (key == Keyboard.KEY_ESCAPE) {
             mc.displayGuiScreen(null);
             return;

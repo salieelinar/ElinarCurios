@@ -12,6 +12,10 @@ public class KeyBindings {
         "keys.elinarcurios.honeycomb",
         Keyboard.KEY_NONE,
         KEYS_CATEGORY);
+    public static final KeyBinding honeycombEdit = new KeyBinding(
+        "keys.elinarcurios.honeycomb.edit",
+        Keyboard.KEY_NONE,
+        KEYS_CATEGORY);
     public static final KeyBinding waypoints = new KeyBinding(
         "keys.elinarcurios.waypoints",
         Keyboard.KEY_NONE,
