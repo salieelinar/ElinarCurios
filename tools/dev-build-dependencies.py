@@ -1,78 +1,77 @@
-"""Fetch the exact dependency JARs used by the local Gradle build."""
+"""Install the exact GTNH runtime JARs for one dev-build target (Python 3.11+)."""
 
+import argparse
+from contextlib import ExitStack
 import hashlib
-import json
+import os
 from pathlib import Path
 import shutil
-import sys
 import tempfile
-from urllib.error import HTTPError
-from urllib.parse import quote
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "tools" / "dev-build-dependencies.tsv"
+SERVER_PACK = "https://downloads.gtnewhorizons.com/ServerPacks/GT_New_Horizons_{}_Server_Java_17-26.zip"
+MIXIN_AP = "https://repo.spongepowered.org/repository/maven-public/org/spongepowered/mixin/0.8.7/mixin-0.8.7-processor.jar"
+
+
 def fetch(url):
-    return urlopen(Request(url, headers={"User-Agent": "ElinarCurios-dev-build"}), timeout=90)
+    return urlopen(Request(url, headers={"User-Agent": "ElinarCurios-dev-build"}), timeout=180)
 
 
-def release_asset(repo, tag, name):
-    endpoint = f"https://api.github.com/repos/{repo}/releases"
-    if tag:
-        with fetch(f"{endpoint}/tags/{quote(tag, safe='')}") as response:
-            releases = [json.load(response)]
-    else:
-        with fetch(f"{endpoint}?per_page=100") as response:
-            releases = json.load(response)
-
-    for release in releases:
-        for asset in release["assets"]:
-            if asset["name"].casefold() == name.casefold():
-                return asset["browser_download_url"]
-    raise ValueError(f"Could not find {name} in releases for {repo}")
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def download(source, destination):
-    if source.startswith("zip+"):
-        with tempfile.TemporaryFile() as archive:
-            with fetch(source[4:]) as response:
-                shutil.copyfileobj(response, archive)
-            with ZipFile(archive) as pack:
-                entry = next(name for name in pack.namelist() if name.rsplit("/", 1)[-1] == destination.name)
-                with pack.open(entry) as jar, destination.open("wb") as output:
-                    shutil.copyfileobj(jar, output)
-        return
-
-    if source.startswith("https://"):
-        with fetch(source) as response, destination.open("wb") as output:
-            shutil.copyfileobj(response, output)
-        return
-
-    repo, tag = source.rsplit("@", 1)
-    filename = destination.name
-    if tag:
-        try:
-            download(f"https://github.com/{repo}/releases/download/{tag}/{quote(filename, safe='')}", destination)
-            return
-        except HTTPError as error:
-            if error.code != 404:
-                raise
-    download(release_asset(repo, tag, filename), destination)
+def install(stream, destination, expected):
+    # A failed transfer must never overwrite a previously installed JAR.
+    with tempfile.TemporaryDirectory(dir=destination.parent) as directory:
+        candidate = Path(directory) / destination.name
+        with candidate.open("wb") as out:
+            shutil.copyfileobj(stream, out)
+        if digest(candidate) != expected:
+            raise ValueError(f"SHA-256 mismatch for {destination.name}")
+        candidate.replace(destination)
 
 
-def main(root):
-    manifest = Path(__file__).with_name("dev-build-dependencies.tsv")
-    for line in manifest.read_text(encoding="utf-8").splitlines():
-        relative_path, digest, source = line.split("\t")
-        destination = root / relative_path
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        print(f"Fetching {relative_path}", flush=True)
-        download(source, destination)
-        with destination.open("rb") as jar:
-            actual = hashlib.file_digest(jar, "sha256").hexdigest()
-        if actual != digest:
-            raise ValueError(f"SHA-256 mismatch for {relative_path}: {actual}")
+def main(root, version, local_pack):
+    with ExitStack() as stack:
+        pack = None
+        for line in MANIFEST.read_text(encoding="utf-8").splitlines():
+            key, relative, expected = line.split("\t")
+            if key != "mixin-ap" and not relative.startswith(version + "/"):
+                continue
+            dest = root / relative
+            if dest.is_file() and digest(dest) == expected:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            print(f"Installing {relative}", flush=True)
+            if key == "mixin-ap":
+                with fetch(MIXIN_AP) as stream:
+                    install(stream, dest, expected)
+                continue
+
+            # One official archive also covers mods with no public GitHub release.
+            if pack is None:
+                archive = local_pack
+                if archive is None:
+                    archive = stack.enter_context(tempfile.TemporaryFile())
+                    with fetch(SERVER_PACK.format(version)) as response:
+                        shutil.copyfileobj(response, archive, length=1024 * 1024)
+                pack = stack.enter_context(ZipFile(archive))
+            with pack.open("mods/" + dest.name) as stream:
+                install(stream, dest, expected)
+    print(f"Verified GTNH {version} dependencies in {root}")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    default_root = os.environ.get("GTNH_BUILD_LIBS") or ROOT / ".gradle/gtnh-build-libs"
+    parser.add_argument("root", type=Path, nargs="?", default=default_root)
+    parser.add_argument("--gtnh", choices=["2.9.2", "2.9.0"], default="2.9.2")
+    parser.add_argument("--pack", type=Path, help="Existing GTNH server pack ZIP for the selected version")
+    args = parser.parse_args()
+    main(args.root, args.gtnh, args.pack)

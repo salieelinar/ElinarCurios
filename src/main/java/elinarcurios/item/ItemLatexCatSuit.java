@@ -38,12 +38,13 @@ public final class ItemLatexCatSuit extends ItemArmor {
     @Override
     @SideOnly(Side.CLIENT)
     public ModelBiped getArmorModel(EntityLivingBase wearer, ItemStack stack, int slot) {
-        return ModelCatSuit.forWearer(armorType, wearer, true);
+        return ModelCatSuit.forWearer(armorType, wearer, ModelCatSuit.hasLatexModel());
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public String getArmorTexture(ItemStack stack, Entity wearer, int slot, String type) {
-        return Reference.MOD_ID + ":textures/models/latex_cat_suit.png";
+        return ModelCatSuit.hasLatexModel() ? Reference.MOD_ID + ":textures/models/latex_cat_suit.png"
+            : Reference.MOD_ID + ":textures/models/cat_suit.png";
     }
 }

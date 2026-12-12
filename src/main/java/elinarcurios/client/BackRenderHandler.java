@@ -6,6 +6,8 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.INetHandler;
@@ -18,14 +20,21 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import elinarcurios.client.model.ModelBackpack;
+import elinarcurios.client.model.ModelCatSuit;
 import elinarcurios.item.ItemLatexCatSuit;
 import elinarcurios.util.BagUtils;
 
 /** Renders the Infinite Backpack whenever it is equipped in the back slot. */
 @SideOnly(Side.CLIENT)
-public class BackRenderHandler {
+public class BackRenderHandler implements IResourceManagerReloadListener {
 
     private static final ModelBackpack MODEL = new ModelBackpack();
+
+    @Override
+    public void onResourceManagerReload(IResourceManager resources) {
+        MODEL.resetFittedModel();
+        ModelCatSuit.reloadLatex(resources);
+    }
 
     // Tracking updates may arrive before the remote entity spawns. Entity IDs belong to one connection.
     private static final Map<INetHandler, Set<Integer>> wornByConnection = new WeakHashMap<>();
@@ -72,7 +81,7 @@ public class BackRenderHandler {
                 0.0625F,
                 player.worldObj.getTotalWorldTime(),
                 chest != null || player.getCurrentArmor(3) != null,
-                chest != null && chest.getItem() instanceof ItemLatexCatSuit);
+                chest != null && chest.getItem() instanceof ItemLatexCatSuit && ModelCatSuit.hasLatexModel());
         } finally {
             GL11.glPopAttrib();
         }

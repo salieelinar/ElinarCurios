@@ -24,7 +24,7 @@ import gregtech.api.modularui2.GTGuiTextures;
  * 束流虚空输入仓界面：绑定状态 + 最近收到的一包束流读数 + 累计入库。
  *
  * <p>
- * 只读面板（这个仓没有任何设置项：19 种粒子全收，是她的要求）。
+ * 只读面板，显示当前 GT 版本支持的粒子种数。
  */
 public final class BeamVoidInputGui {
 
@@ -108,7 +108,7 @@ public final class BeamVoidInputGui {
                     .asWidget()
                     .width(TEXT_WIDTH))
             .child(
-                IKey.str(EnumChatFormatting.DARK_GRAY + "19 种粒子全收；收到即入库，不做过滤")
+                IKey.str(EnumChatFormatting.DARK_GRAY + "全部 " + MTEBeamVoidStorage.PARTICLE_COUNT + " 种粒子均可入库")
                     .asWidget()
                     .width(TEXT_WIDTH));
 

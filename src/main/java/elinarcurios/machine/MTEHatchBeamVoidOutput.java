@@ -176,7 +176,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         }
         // 每秒补登记一次（绑定那一刻存储器区块没加载时也能补上）
         storage.registerHatch(false, base);
-        if (particleId < 0) {
+        if (getParticleId() < 0) {
             closeBeam();
             return;
         }
@@ -480,7 +480,8 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     }
 
     public int getParticleId() {
-        return particleId;
+        // 旧版不显示、不发射新版粒子，重新选粒子前仍将原设定写回 NBT。
+        return particleId < MTEBeamVoidStorage.PARTICLE_COUNT ? particleId : -1;
     }
 
     public void setParticleId(int value) {
@@ -554,6 +555,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         final MTEBeamVoidStorage storage = findStorage();
         if (storage == null) return "存储器未加载 / 已被拆";
         if (particleId < 0) return "未选粒子";
+        if (getParticleId() < 0) return "当前版本不支持已选粒子";
         final MTEMultiBlockBase controller = findController();
         final boolean redstone = followRedstone && hasRedstone(base);
         final boolean machine = isMachineGateMet(controller);
@@ -631,7 +633,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         if (aNBT.hasKey(NBT_SETTINGS)) {
             final NBTTagCompound settings = aNBT.getCompoundTag(NBT_SETTINGS);
             particleId = settings.getInteger("particle");
-            if (particleId < 0 || particleId >= MTEBeamVoidStorage.PARTICLE_COUNT) particleId = -1;
+            if (particleId < 0 || particleId >= MTEBeamVoidStorage.SAVED_PARTICLE_COUNT) particleId = -1;
             ratePerSecond = Math.max(0L, Math.min(Integer.MAX_VALUE, settings.getLong("rate")));
             energyEv = Math.max(0.0D, Math.min(1.0E18D, settings.getDouble("energyEv")));
             followMachine = !settings.hasKey("follow") || settings.getBoolean("follow");

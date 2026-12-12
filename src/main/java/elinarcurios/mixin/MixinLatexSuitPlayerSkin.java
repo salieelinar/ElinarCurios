@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+import elinarcurios.client.model.ModelCatSuit;
 import elinarcurios.item.ItemLatexCatSuit;
 
 /** Mask just the player's skin pass; leave armor, held-item transforms and other players untouched. */
@@ -32,7 +33,7 @@ public abstract class MixinLatexSuitPlayerSkin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelRenderer;render(F)V"))
     private void elinarcurios$coveredSkin(ModelRenderer part, float scale, Entity entity, float swing, float amount,
         float time, float yaw, float pitch, float renderScale) {
-        if (!(entity instanceof EntityPlayer)) {
+        if (!ModelCatSuit.hasLatexModel() || !(entity instanceof EntityPlayer)) {
             part.render(scale);
             return;
         }

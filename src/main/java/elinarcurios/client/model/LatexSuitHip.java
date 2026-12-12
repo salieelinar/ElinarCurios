@@ -16,9 +16,7 @@ import elinarcurios.common.Reference;
 /** Continuous hip weights across the two moving thighs, zipper and fixed waist. */
 final class LatexSuitHip {
 
-    private static final ResourceLocation FILE = new ResourceLocation(
-        Reference.MOD_ID,
-        "models/latex_cat_suit/Pelvis.mesh.gz");
+    static final ResourceLocation FILE = new ResourceLocation(Reference.MOD_ID, "models/latex_cat_suit/Pelvis.mesh.gz");
     private final IntBuffer indices;
     private final FloatBuffer uv;
     private final FloatBuffer positions;

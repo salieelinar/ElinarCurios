@@ -136,19 +136,28 @@ src/main/resources/
 
 > 说明(重要,纠正旧认知):
 > - **Gradle 守护进程跑在 JDK 25 上**,由 `gradle/gradle-daemon-jvm.properties` 的 `toolchainVersion=25` 指定(官方 2026 标准,GTNH 全组织 217 个仓库全部如此);
-> - **mod 字节码仍为 Java 8**(class major 52,已验证)——这是编译目标,由约定插件处理,**不需要安装 JDK 8**;
+> - **模组字节码目标为 Java 8**（class major 52）。离线构建时需提供 JDK 8 工具链;
 > - 约定插件 2.0.29 本身要求运行 JVM ≥ 25,用旧 JDK 跑会直接报 "requires at least JVM runtime version 25";
 > - `enableModernJavaSyntax` 保持 `false`(纯 Java 8 语法);如想用新语法可选 `jabel`(语法级,字节码仍 8)。
 
 ### 3.2 标准构建命令(在项目根目录执行)
 
+v1.0.3-dev 默认使用 GTNH 2.9.2 正式版依赖。Python 3.11+ 读取 `tools/dev-build-dependencies.tsv`，从官方服务器包中提取运行时 JAR，逐一校验 SHA-256。默认目录为 `.gradle/gtnh-build-libs`，可用 `GTNH_BUILD_LIBS` 覆盖。已有服务器包时可给下载脚本加 `--pack <zip路径>`。
+
 ```powershell
 $env:JAVA_HOME = "F:\AI\toolchain\java\jdk25\jdk-25.0.4+7"
-.\gradlew.bat spotlessApply build --no-daemon --console=plain
+$env:VERSION = "v1.0.3-dev-$((git rev-parse --short=12 HEAD))"
+python tools/dev-build-dependencies.py
+.\gradlew.bat build --no-daemon --console=plain
+
+# 仅验证兼容性，保留上一步的 2.9.2 可玩包
+python tools/dev-build-dependencies.py --gtnh 2.9.0
+.\gradlew.bat compileJava "-PgtnhVersion=2.9.0" --no-daemon --console=plain
+python tools/check-beam-compat.py "build/libs/ElinarCurios-$env:VERSION.jar"
 ```
 
-- 不需要再设 `GRADLE_OPTS`/`org.gradle.java.installations.paths`(daemon 直接跑在 JDK 25 上,JDK 8 工具链已不需要);
-- `spotlessApply` 自动格式化代码(必跑,否则 `spotlessJavaCheck` 会挂);
+- Gradle 守护进程使用 JDK 25，Java 编译工具链使用 JDK 8。
+- 如格式检查失败，先运行 `spotlessApply` 再构建。
 - 产物:`build\libs\ElinarCurios-v<版本>.jar`(reobf,可玩版);
 - 复制到 `dist\` 即为交付物;
 - 显示名带空格时（如 `v1.0.0 c7`）：构建前加 `$env:VERSION = "v1.0.0 c7"`，tag 仍用无空格的 `v1.0.0c7`。
@@ -581,7 +590,7 @@ MetaID 19083 不再注册 ⇒ 那些方块会打一行 `MetaID 19083 not loadabl
 - **兼容**：细菌培养缸（`MTEBioVat`）用 `instanceof MTERadioHatch` 认放射仓，子类天然通过；`RadioHatchElement` 仍只允许每个机器 1 个放射仓。`getRecipeMap()` 继承 `radioHatchFakeRecipes`，NEI 里按 U 查高级放射仓能看到完整放射性材料表。
 - **配置**：`config\ElinarCurios.cfg` 的 `advancedRadioHatchMultiplier`（默认 10000，范围 1~1000000）。**改完立即生效**（机器每 tick 读一次），不需要重放方块；读档时也会按新倍率重算。
 - **验收现象（进游戏后应看到）**：①NEI 搜「高级放射仓」有物品，U 键能看到 12 条 9 仓合成表；②放到细菌培养缸的放射仓位置能成型（每个机器只允许 1 个放射仓）；③放入镅杆后，仓的 GUI / 三录仪剩余时间从 59.9 秒变成 **599,000 秒（约 166.4 小时 / 6.9 天）**；④螺丝刀右键仍能打开辐射闸门调节；⑤`config\ElinarCurios.cfg` 出现 `advancedRadioHatchMultiplier=10000`。
-- **注意**：依赖 GT5U 内部 `bartworks` 类（不是独立 mod），GT5U 升级大版本后若该类变动需重编；当前按 2.9.0 RC-2 的 5.09.54.205 校验过（类/方法签名与 RC-1 的 5.09.54.183 一致）。
+- **注意**：依赖 GT5U 内部 `bartworks` 类（不是独立 mod），GT5U 升级大版本后若该类变动需重编；当前使用 GTNH 2.9.2 正式版编译，并以 2.9.0 正式版复核。
 
 ### 5.27 `/Elinar` 命令（综合采掘工厂的查询 / 批量改并行 / 帮助，2026-11-02，v1.2.28）
 
@@ -779,7 +788,7 @@ GTNL 的 `ECraftingCPUCluster` 都 `extends CraftingCPUCluster`**、走同一个
 - 配置：`Config.purificationTier78AlwaysSucceed`（`ElinarCurios.cfg`，`CATEGORY_GENERAL`，默认 `false`）。
 - 为什么选这两个方法头：全库只有 `MTEPurificationUnitBase.endCycle()`（决定成败）和 `getInfoData()`（扫描器显示）调用它，所以在方法头短路等于一并覆盖「行为 + 显示」，不用碰基类，也不用 ghost 催化剂或改配方。
 - `mixins.elinarcurios.json` 里追加两个类名；`remap = false`（GT5U 类不混淆）。
-- 编译依赖仍是 `build-libs/2.9.0-RC-1/gregtech-5.09.54.183.jar`：两个类与 `public float calculateFinalSuccessChance()` 在 5.09.54.183 与运行版 5.09.54.265 中都存在（已用 javap 核对），签名未变，不需要换依赖。
+- 两个净化单元的 `calculateFinalSuccessChance()` 在 GT5U 5.09.54.277 和 5.09.54.265 均保留。
 
 **副作用**：
 

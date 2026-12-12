@@ -39,6 +39,29 @@ public final class ModelBackpack {
     private int armorHarnessList;
     private WearableMesh fittedShell;
     private WearableMesh fittedGlass;
+    private boolean triedFittedModel;
+
+    public void resetFittedModel() {
+        triedFittedModel = false;
+        fittedShell = null;
+        fittedGlass = null;
+    }
+
+    private boolean hasFittedModel() {
+        if (!triedFittedModel) {
+            triedFittedModel = true;
+            try {
+                fittedShell = WearableMesh
+                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/shell.mesh.gz"));
+                fittedGlass = WearableMesh
+                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/window.mesh.gz"));
+            } catch (IllegalStateException missingResource) {
+                fittedShell = null;
+                fittedGlass = null;
+            }
+        }
+        return fittedShell != null;
+    }
 
     private int compilePart(final String group) {
         final int list = GLAllocation.generateDisplayLists(1);
@@ -81,11 +104,7 @@ public final class ModelBackpack {
             GL11.glRotatef((float) Math.toDegrees(torso.rotateAngleX), 1.0F, 0.0F, 0.0F);
 
             Minecraft.getMinecraft().renderEngine.bindTexture(SHELL);
-            if (fitted) {
-                if (fittedShell == null) fittedShell = WearableMesh
-                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/shell.mesh.gz"));
-                if (fittedGlass == null) fittedGlass = WearableMesh
-                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/window.mesh.gz"));
+            if (fitted && hasFittedModel()) {
                 GL11.glScalef(scale, scale, scale);
                 fittedShell.draw(false);
                 renderWindow(1, worldTicks, fittedGlass);

@@ -2,6 +2,7 @@ package elinarcurios.machine;
 
 import static gregtech.api.enums.Textures.BlockIcons.MACHINE_CASINGS;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
@@ -44,7 +45,7 @@ import gtnhlanth.common.beamline.Particle;
  * 束流虚空存储器 —— 本方案的核心方块（芷若 2026-11-14 定案）。
  *
  * <p>
- * 单方块，存 19 种粒子的<b>数量</b>（每种上限 {@link Long#MAX_VALUE}）。它自己<b>不产</b>粒子，
+ * 单方块，存全部粒子的<b>数量</b>（每种上限 {@link Long#MAX_VALUE}）。它自己<b>不产</b>粒子，
  * 只能靠"束流虚空输入仓"把束流倒进来；"束流虚空输出仓"从这里抽。
  *
  * <p>
@@ -62,8 +63,11 @@ import gtnhlanth.common.beamline.Particle;
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVoidHatch {
 
-    /** 粒子种类数（GT5U 的 Particle 固定 19 种，id 0~18）。 */
-    public static final int PARTICLE_COUNT = 19;
+    /** GT5U 的 getParticleFromId 直接以 ID 索引 VALUES。 */
+    public static final int PARTICLE_COUNT = Particle.VALUES.length;
+
+    /** 2.9.0 也保留 2.9.2 的胶球和中性 π 介子库存，只有当前版本支持的粒子可参与收发。 */
+    static final int SAVED_PARTICLE_COUNT = Math.max(PARTICLE_COUNT, 21);
 
     private static final String NBT_COUNTS = "elinarBeamVoidCounts";
     private static final String NBT_INPUTS = "elinarBeamVoidInputs";
@@ -76,8 +80,7 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     private static final IIconContainer BEAM_OVERLAY = Textures.BlockIcons
         .custom(Mods.GregTech.resourceDomain, "iconsets/OVERLAY_BI_ACTIVE");
 
-    /** 19 种粒子的库存。 */
-    private final long[] counts = new long[PARTICLE_COUNT];
+    private final long[] counts = new long[SAVED_PARTICLE_COUNT];
     private final long[] reserved = new long[PARTICLE_COUNT];
     private final Set<BeamReservation> offers = new HashSet<>();
 
@@ -230,7 +233,8 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
 
     public long getTotalCount() {
         long total = 0L;
-        for (long c : counts) {
+        for (int id = 0; id < PARTICLE_COUNT; id++) {
+            final long c = counts[id];
             if (c > Long.MAX_VALUE - total) return Long.MAX_VALUE;
             total += c;
         }
@@ -438,7 +442,7 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
         // Unconsumed offers expire on load. Snapshot any work already done before saving the stock.
         for (BeamReservation offer : offers) offer.hatch.observeConsumption();
         final NBTTagList list = new NBTTagList();
-        for (int id = 0; id < PARTICLE_COUNT; id++) {
+        for (int id = 0; id < counts.length; id++) {
             if (counts[id] <= 0L) continue;
             final NBTTagCompound entry = new NBTTagCompound();
             entry.setInteger(NBT_COUNT_ID, id);
@@ -449,12 +453,12 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
     }
 
     private void readCounts(NBTTagCompound aNBT) {
-        for (int id = 0; id < PARTICLE_COUNT; id++) counts[id] = 0L;
+        Arrays.fill(counts, 0L);
         final NBTTagList list = aNBT.getTagList(NBT_COUNTS, 10);
         for (int i = 0; i < list.tagCount(); i++) {
             final NBTTagCompound entry = list.getCompoundTagAt(i);
             final int id = entry.getInteger(NBT_COUNT_ID);
-            if (id < 0 || id >= PARTICLE_COUNT) continue;
+            if (id < 0 || id >= counts.length) continue;
             counts[id] = Math.max(0L, entry.getLong(NBT_COUNT_VALUE));
         }
     }
@@ -648,10 +652,11 @@ public class MTEBeamVoidStorage extends MTETieredMachineBlock implements IBeamVo
         return player.getDistanceSq(base.getXCoord() + 0.5D, base.getYCoord() + 0.5D, base.getZCoord() + 0.5D) <= 64.0D;
     }
 
-    /** 界面用：粒子名（走本 mod 的中文名表）。 */
+    /** 界面优先使用本模组的名称和符号，缺少翻译时沿用 GT 的名称。 */
     public static String particleName(int particleId) {
         if (particleId < 0 || particleId >= PARTICLE_COUNT) return "-";
         final Particle particle = Particle.getParticleFromId(particleId);
-        return StatCollector.translateToLocal("elinarcurios.beamvoid.particle." + particle.getName());
+        final String key = "elinarcurios.beamvoid.particle." + particle.getName();
+        return StatCollector.canTranslate(key) ? StatCollector.translateToLocal(key) : particle.getLocalisedName();
     }
 }

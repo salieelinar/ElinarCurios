@@ -1,11 +1,14 @@
 package elinarcurios.client.model;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.GLAllocation;
+import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -28,12 +31,44 @@ public final class ModelCatSuit extends ModelBiped {
     private static final ResourceLocation GEOMETRY = new ResourceLocation(Reference.MOD_ID, "models/cat_suit.obj");
     private static final ModelCatSuit[] SLOTS = new ModelCatSuit[4];
     private static final ModelCatSuit[] LATEX_SLOTS = new ModelCatSuit[4];
+    private static boolean latexAvailable;
     private static IModelCustom mesh;
     private final boolean latex;
 
     private final List<FittedPart> fittedParts = new ArrayList<>();
     private final boolean fittedHip;
     private LatexSuitHip hip;
+
+    public static boolean hasLatexModel() {
+        return latexAvailable;
+    }
+
+    public static void reloadLatex(IResourceManager resources) {
+        latexAvailable = false;
+        for (ModelCatSuit model : LATEX_SLOTS) {
+            if (model == null) continue;
+            model.hip = null;
+            for (FittedPart part : model.fittedParts) part.geometry = null;
+        }
+        try {
+            requireResource(resources, new ResourceLocation(Reference.MOD_ID, "textures/models/latex_cat_suit.png"));
+            requireResource(resources, LatexSuitHip.FILE);
+            for (int slot = 0; slot < LATEX_SLOTS.length; slot++) {
+                if (LATEX_SLOTS[slot] == null) LATEX_SLOTS[slot] = new ModelCatSuit(slot, true);
+                for (FittedPart part : LATEX_SLOTS[slot].fittedParts) requireResource(resources, part.file);
+            }
+            latexAvailable = true;
+        } catch (IOException missingResource) {
+            // An absent or incomplete pack uses the ordinary suit in every armor slot.
+        }
+    }
+
+    private static void requireResource(IResourceManager resources, ResourceLocation file) throws IOException {
+        try (InputStream stream = resources.getResource(file)
+            .getInputStream()) {
+            // Only check availability on reload. Decode geometry when the piece is worn.
+        }
+    }
 
     private ModelCatSuit(final int slot, final boolean latex) {
         this.latex = latex;

@@ -39,7 +39,7 @@ import gtnhlanth.common.hatch.MTEHatchInputBeamline;
  *
  * <p>
  * 收到包后每 tick 检查一次：绑定存储器就<b>立刻入库并清空自己</b>；未绑定则把包留在自己身上只做显示
- * （这样绑定的那一刻还能把这包收进去）。19 种粒子全收、不过滤。
+ * （这样绑定的那一刻还能把这包收进去）。接收当前 GT 版本的全部粒子。
  */
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IBeamVoidCollector, IBeamVoidHatch {
