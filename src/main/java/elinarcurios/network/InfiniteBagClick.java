@@ -42,7 +42,8 @@ public class InfiniteBagClick implements IMessage {
     public void fromBytes(final ByteBuf buf) {
         windowId = ByteBufUtils.readVarInt(buf, 4);
         slotNumber = ByteBufUtils.readVarShort(buf);
-        if (slotNumber < 0 || slotNumber > 279) slotNumber = -999;
+        // writeVarShort retains the low 23 bits of the vanilla outside-click sentinel.
+        if (slotNumber == (-999 & 0x7FFFFF)) slotNumber = -999;
         mouseButton = ByteBufUtils.readVarInt(buf, 4);
         modifier = ByteBufUtils.readVarInt(buf, 4);
         itemStack = ByteBufUtils.readItemStack(buf);
@@ -66,12 +67,16 @@ public class InfiniteBagClick implements IMessage {
 
         @Override
         public IMessage onMessage(final InfiniteBagClick message, final MessageContext ctx) {
+            if (!ctx.side.isServer()) return null;
             final EntityPlayerMP entityPlayer = ctx.getServerHandler().playerEntity;
             entityPlayer.func_143004_u();
             if (entityPlayer.openContainer == null) return null;
             if (entityPlayer.openContainer.windowId == message.windowId
                 && entityPlayer.openContainer.isPlayerNotUsingContainer(entityPlayer)
-                && entityPlayer.openContainer instanceof ContainerMultiPage) {
+                && entityPlayer.openContainer instanceof ContainerMultiPage
+                && entityPlayer.openContainer.canInteractWith(entityPlayer)
+                && (message.slotNumber >= 0 && message.slotNumber < entityPlayer.openContainer.inventorySlots.size()
+                    || message.slotNumber == -999 && (message.modifier == 0 || message.modifier == 5))) {
                 final ItemStack itemstack = entityPlayer.openContainer
                     .slotClick(message.slotNumber, message.mouseButton, message.modifier, entityPlayer);
 
@@ -80,12 +85,13 @@ public class InfiniteBagClick implements IMessage {
                         new InfiniteBagConfirmation(message.windowId, message.transactionID, true),
                         entityPlayer);
                     entityPlayer.isChangingQuantityOnly = true;
-                    entityPlayer.openContainer.detectAndSendChanges();
-                    entityPlayer.updateHeldItem();
-                    entityPlayer.isChangingQuantityOnly = false;
+                    try {
+                        entityPlayer.openContainer.detectAndSendChanges();
+                    } finally {
+                        entityPlayer.isChangingQuantityOnly = false;
+                    }
                 } else {
-                    InfiniteBagConfirmation.Handler.transactionMap
-                        .put(entityPlayer.openContainer.windowId, message.transactionID);
+                    ((ContainerMultiPage) entityPlayer.openContainer).rejectTransaction(message.transactionID);
                     ElinarCurios.networkWrapper.sendTo(
                         new InfiniteBagConfirmation(message.windowId, message.transactionID, false),
                         entityPlayer);
@@ -96,6 +102,7 @@ public class InfiniteBagClick implements IMessage {
                         itemStacks[i] = (((Slot) entityPlayer.openContainer.inventorySlots.get(i)).getStack());
                     ElinarCurios.networkWrapper.sendTo(new InfiniteBagSyncAllSlots(itemStacks), entityPlayer);
                 }
+                entityPlayer.updateHeldItem();
             }
             return null;
         }

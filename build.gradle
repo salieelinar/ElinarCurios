@@ -3,3 +3,13 @@
 plugins {
     id 'com.gtnewhorizons.gtnhconvention'
 }
+
+def hdWearablesPack = tasks.register('hdWearablesPack', Zip) {
+    from 'src/hdWearables'
+    archiveFileName = 'ElinarCurios-HD-Wearables.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+}
+
+tasks.named('assemble') {
+    dependsOn hdWearablesPack
+}

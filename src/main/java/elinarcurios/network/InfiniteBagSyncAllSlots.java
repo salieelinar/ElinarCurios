@@ -3,7 +3,6 @@ package elinarcurios.network;
 import javax.annotation.Nonnull;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -19,26 +18,29 @@ import io.netty.buffer.ByteBuf;
  */
 public class InfiniteBagSyncAllSlots implements IMessage {
 
-    private short slotCount;
+    private int slotCount;
     private ItemStack[] itemStacks;
     private int[] stackSizes;
 
     public InfiniteBagSyncAllSlots() {}
 
     public InfiniteBagSyncAllSlots(@Nonnull final ItemStack[] itemStacks) {
-        slotCount = (short) (stackSizes = new int[(this.itemStacks = itemStacks).length]).length;
+        this.itemStacks = itemStacks;
+        slotCount = itemStacks.length;
+        stackSizes = new int[slotCount];
         for (int i = 0; i < slotCount; i++) stackSizes[i] = itemStacks[i] != null ? itemStacks[i].stackSize : 0;
     }
 
     @Override
     public void fromBytes(final ByteBuf buf) {
-        slotCount = (short) ByteBufUtils.readVarShort(buf);
+        slotCount = ByteBufUtils.readVarShort(buf);
+        if (slotCount != ContainerMultiPage.PLAYER_SLOT_END)
+            throw new IllegalArgumentException("Invalid container size");
         itemStacks = new ItemStack[slotCount];
         stackSizes = new int[slotCount];
         for (int i = 0; i < slotCount; i++) {
             itemStacks[i] = ByteBufUtils.readItemStack(buf);
             stackSizes[i] = ByteBufUtils.readVarInt(buf, 5);
-            if (itemStacks[i] != null) itemStacks[i].stackSize = stackSizes[i];
         }
     }
 
@@ -55,9 +57,14 @@ public class InfiniteBagSyncAllSlots implements IMessage {
 
         @Override
         public IMessage onMessage(final InfiniteBagSyncAllSlots message, final MessageContext ctx) {
+            if (!ctx.side.isClient()) return null;
             final EntityPlayer entityPlayer = ElinarCurios.proxy.getEntityPlayerFromContext(ctx);
-            if (entityPlayer.openContainer instanceof ContainerMultiPage) for (int i = 0; i < message.slotCount; i++)
-                ((Slot) (entityPlayer.openContainer.inventorySlots.get(i))).putStack(message.itemStacks[i]);
+            if (entityPlayer == null || !(entityPlayer.openContainer instanceof ContainerMultiPage)) return null;
+            ContainerMultiPage container = (ContainerMultiPage) entityPlayer.openContainer;
+            if (container.inventorySlots.size() != message.slotCount) return null;
+            for (int i = 0; i < message.slotCount; i++) {
+                container.syncData(message.itemStacks[i], i, message.stackSizes[i]);
+            }
             return null;
         }
     }

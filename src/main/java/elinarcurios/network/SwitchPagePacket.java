@@ -5,7 +5,6 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
-import elinarcurios.ElinarCurios;
 import elinarcurios.inventory.ContainerMultiPage;
 import io.netty.buffer.ByteBuf;
 
@@ -19,9 +18,9 @@ public class SwitchPagePacket implements IMessageHandler<SwitchPagePacket.Messag
             if (player == null || player.isDead) return null;
             if (!(player.openContainer instanceof ContainerMultiPage)) return null;
             final ContainerMultiPage container = (ContainerMultiPage) player.openContainer;
+            if (!container.canInteractWith(player)) return null;
             if (message.page < 0 || message.page >= container.getPageCount()) return null;
             container.switchPage(message.page);
-            ElinarCurios.networkWrapper.sendTo(new CurrentPagePacket(container.getCurrentPage()), player);
         }
         return null;
     }

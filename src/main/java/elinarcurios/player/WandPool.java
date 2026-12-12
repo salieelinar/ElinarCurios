@@ -109,7 +109,7 @@ public final class WandPool {
 
     /** True when the wand has an owner whose pool can be reached — the database works offline. */
     public static boolean isOwnerAccessible(final ItemStack stack) {
-        return ownerId(stack) != null;
+        return ownerId(stack) != null && WandPoolStorage.data() != null;
     }
 
     /** All non-zero aspects of this wand's owner (server-side; client uses its cache/snapshot). */
@@ -153,19 +153,18 @@ public final class WandPool {
     public static void bind(final ItemStack stack, final EntityPlayer player) {
         if (stack == null || player == null || !(player instanceof EntityPlayerMP) || hasOwner(stack)) return;
 
+        final WandPoolData data = WandPoolStorage.data();
+        if (data == null) return;
         final EntityPlayerMP serverPlayer = (EntityPlayerMP) player;
         migrateFromPlayerData(serverPlayer);
 
         final UUID id = player.getUniqueID();
         final NBTTagCompound tag = ensureTag(stack);
-        final WandPoolData data = WandPoolStorage.data();
-        if (data != null) {
-            for (final Aspect aspect : PRIMALS) {
-                if (!tag.hasKey(aspect.getTag(), 3)) continue;
-                final int legacy = tag.getInteger(aspect.getTag());
-                if (legacy > 0) data.set(id, aspect.getTag(), data.get(id, aspect.getTag()) + legacy);
-                tag.removeTag(aspect.getTag());
-            }
+        for (final Aspect aspect : PRIMALS) {
+            if (!tag.hasKey(aspect.getTag(), 3)) continue;
+            final int legacy = tag.getInteger(aspect.getTag());
+            if (legacy > 0) data.set(id, aspect.getTag(), data.get(id, aspect.getTag()) + legacy);
+            tag.removeTag(aspect.getTag());
         }
 
         tag.setString(OWNER_TAG, id.toString());
@@ -187,7 +186,8 @@ public final class WandPool {
 
         final UUID id = player.getUniqueID();
         final WandPoolData store = WandPoolStorage.data();
-        if (store != null && !store.has(id)) {
+        if (store == null) return;
+        if (!store.has(id)) {
             final NBTTagCompound old = persisted.getCompoundTag(WandPoolConstants.PLAYER_POOL_TAG);
             for (final Aspect aspect : PRIMALS) {
                 if (old.hasKey(aspect.getTag(), 4)) {
@@ -225,17 +225,18 @@ public final class WandPool {
     }
 
     public static boolean snapshotMatches(final ItemStack stack, final EntityPlayer owner) {
-        return owner != null && poolFor(owner.getUniqueID()).equals(snapshotAll(stack));
+        return WandPoolStorage.data() == null
+            || owner != null && poolFor(owner.getUniqueID()).equals(snapshotAll(stack));
     }
 
     public static void writeSnapshot(final ItemStack stack, final EntityPlayer owner) {
-        if (owner == null) return;
+        if (owner == null || WandPoolStorage.data() == null) return;
         writeSnapshotValues(stack, poolFor(owner.getUniqueID()));
     }
 
     /** Server-side snapshot refresh that also works while the owner is offline. */
     public static void writeSnapshotFor(final ItemStack stack) {
-        if (stack == null) return;
+        if (stack == null || WandPoolStorage.data() == null) return;
         writeSnapshotValues(stack, storedForOwner(stack));
     }
 

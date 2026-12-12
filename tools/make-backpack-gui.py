@@ -106,10 +106,10 @@ def main():
     im,d=shell(420,236)
     emblem(im,d,11,7,24,14)
     plate(d,11,25,398,1,0,"#6e879a")
+    with Image.open(ROOT/"tools/backpack-header-mascots.png") as mascots:
+        im.alpha_composite(mascots, (234*S, 2*S))
     plate(d,11,31,93,191,3,"#50667a")
     plate(d,12,32,91,189,2,"#394d5f")
-    plate(d,18,117,78,1,0,"#5b7286")
-    pack(im,37,134,51)
     latches(d,420,236)
     im.save(OUT/"settings.png")
 
@@ -124,8 +124,6 @@ def main():
     pack(im,12,11,50)
     backpack_frame(im, 8).save(OUT/"unequip.png")
 
-    im=Image.new("RGBA",(32*S,96*S))
-    d=ImageDraw.Draw(im)
     # Faces stay dark enough for pearl lettering. Pink edges identify the active states.
     button_colors = (
         ("#425a70", "#647d92", "#8097a9"),  # tab / category
@@ -134,7 +132,10 @@ def main():
         ("#526e87", "#819eb5", "#a0b5c4"),  # hover
         ("#93657d", "#d2a0b9", "#dfb5ca"),  # active hover
         ("#4c677f", "#7495ad", "#95adbf"),  # action
+        ("#484c50", "#696e72", "#858b8e"),  # reserved category
     )
+    im=Image.new("RGBA",(32*S,16*S*len(button_colors)))
+    d=ImageDraw.Draw(im)
     for i, (bg, edge, highlight) in enumerate(button_colors):
         y=i*16
         plate(d,0,y+1,32,15,2,edge)
@@ -149,13 +150,30 @@ def main():
         ("........", ".##..##.", "########", "########", ".######.", "..####..", "...##...", "........"),
         ("..##....", "########", "..##....", "........", ".....##.", "########", ".....##.", "........"),
     )
-    im = Image.new("RGBA", (24*S, 8*S))
+    im = Image.new("RGBA", (32*S, 8*S))
     d = ImageDraw.Draw(im)
     for i, icon in enumerate(icons):
         for y, row in enumerate(icon):
             for x, pixel in enumerate(row):
                 if pixel == "#":
                     plate(d, i*8+x, y, 1, 1, 0, "#ffffff")
+    # Two nested wireframe cubes connected at corresponding vertices.
+    icon = Image.new("RGBA", (16, 16))
+    pen = ImageDraw.Draw(icon)
+    def cube(front, back, color):
+        for face in (front, back):
+            pen.line(face + [face[0]], fill=color)
+        for a, b in zip(front, back):
+            pen.line((a, b), fill=color)
+    outer = [(0, 4), (11, 4), (11, 15), (0, 15)]
+    outer_back = [(4, 0), (15, 0), (15, 11), (4, 11)]
+    inner = [(4, 7), (8, 7), (8, 11), (4, 11)]
+    inner_back = [(6, 5), (10, 5), (10, 9), (6, 9)]
+    cube(outer, outer_back, "#ffffff")
+    cube(inner, inner_back, "#ffffff")
+    for a, b in zip(outer + outer_back, inner + inner_back):
+        pen.line((a, b), fill="#ffffff")
+    im.alpha_composite(icon, (24*S, 0))
     im.save(OUT/"categories.png")
 
 if __name__=="__main__":

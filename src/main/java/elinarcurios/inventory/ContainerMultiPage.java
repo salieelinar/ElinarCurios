@@ -8,7 +8,6 @@ import net.minecraft.inventory.ICrafting;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 
 import elinarcurios.CommonProxy;
@@ -28,17 +27,54 @@ public abstract class ContainerMultiPage extends Container {
     public static final int PLAYER_SLOT_START = STORAGE_SLOT_COUNT; // 243
     public static final int PLAYER_SLOT_END = PLAYER_SLOT_START + 36; // 279
 
+    private final int heldHotbarSlot;
+    private Short pendingTransaction;
+
+    public void rejectTransaction(short id) {
+        pendingTransaction = id;
+    }
+
+    public boolean acknowledgeTransaction(short id) {
+        if (pendingTransaction == null || pendingTransaction != id) return false;
+        pendingTransaction = null;
+        return true;
+    }
+
     protected final InventoryPlayer inventoryPlayer;
     protected final IInventory storageInventory;
 
     protected ContainerMultiPage(final InventoryPlayer inventoryPlayer, final IInventory storageInventory) {
+        this(inventoryPlayer, storageInventory, null);
+    }
+
+    protected ContainerMultiPage(final InventoryPlayer inventoryPlayer, final IInventory storageInventory,
+        final ItemStack heldStack) {
+        heldHotbarSlot = heldStack == null ? -1 : inventoryPlayer.currentItem;
         this.inventoryPlayer = inventoryPlayer;
         this.storageInventory = storageInventory;
         for (int y = 0; y < 9; y++) for (int x = 0; x < 27; x++)
             addSlotToContainer(createStorageSlot(storageInventory, y * 27 + x, 8 + (18 * x), 18 + (18 * y)));
         for (int y = 0; y < 3; y++) for (int x = 0; x < 9; x++)
             addSlotToContainer(new Slot(inventoryPlayer, 9 + y * 9 + x, 170 + (18 * x), 194 + (18 * y)));
-        for (int i = 0; i < 9; i++) addSlotToContainer(new Slot(inventoryPlayer, i, 170 + (18 * i), 252));
+        for (int i = 0; i < 9; i++) {
+            final int x = 170 + 18 * i;
+            if (i == heldHotbarSlot) {
+                addSlotToContainer(new Slot(inventoryPlayer, i, x, 252) {
+
+                    @Override
+                    public boolean canTakeStack(EntityPlayer player) {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean isItemValid(ItemStack stack) {
+                        return false;
+                    }
+                });
+            } else {
+                addSlotToContainer(new Slot(inventoryPlayer, i, x, 252));
+            }
+        }
     }
 
     /** Storage slot factory; subclasses may return page/view-aware slots. */
@@ -80,7 +116,9 @@ public abstract class ContainerMultiPage extends Container {
         }
         for (Object crafter : crafters) {
             if (crafter instanceof EntityPlayerMP) {
-                ElinarCurios.networkWrapper.sendTo(new InfiniteBagSyncAllSlots(stacks), (EntityPlayerMP) crafter);
+                EntityPlayerMP viewer = (EntityPlayerMP) crafter;
+                ElinarCurios.networkWrapper.sendTo(new CurrentPagePacket(getCurrentPage()), viewer);
+                ElinarCurios.networkWrapper.sendTo(new InfiniteBagSyncAllSlots(stacks), viewer);
             }
         }
     }
@@ -97,9 +135,7 @@ public abstract class ContainerMultiPage extends Container {
         if (crafters.contains(crafting)) return;
         crafters.add(crafting);
         if (crafting instanceof EntityPlayerMP) {
-            final EntityPlayerMP player = (EntityPlayerMP) crafting;
             resyncAllToPlayers();
-            ElinarCurios.networkWrapper.sendTo(new CurrentPagePacket(getCurrentPage()), player);
         }
         detectAndSendChanges();
     }
@@ -111,6 +147,8 @@ public abstract class ContainerMultiPage extends Container {
 
     @Override
     public ItemStack transferStackInSlot(final EntityPlayer entityPlayer, final int slotIndex) {
+        if (slotIndex < 0 || slotIndex >= inventorySlots.size()
+            || !((Slot) inventorySlots.get(slotIndex)).canTakeStack(entityPlayer)) return null;
         ItemStack itemstack = null;
         final Slot actualSlot = (Slot) this.inventorySlots.get(slotIndex);
         if (actualSlot != null && actualSlot.getHasStack()) {
@@ -164,16 +202,16 @@ public abstract class ContainerMultiPage extends Container {
                         slot.putStack(newItemStack);
                         changed = true;
                     }
-                } else
-                    if (slotStack.getItem() == itemStack.getItem() && slotStack.stackSize < slotStack.getMaxStackSize()
-                        && itemStack.getItemDamage() == slotStack.getItemDamage()
-                        && ItemStack.areItemStackTagsEqual(itemStack, slotStack)) {
-                            final int dif = MathHelper
-                                .clamp_int(itemStack.stackSize, 1, slotStack.getMaxStackSize() - slotStack.stackSize);
-                            slotStack.stackSize += dif;
-                            itemStack.stackSize -= dif;
-                            changed = true;
-                        }
+                } else if (slot.isItemValid(itemStack) && slotStack.getItem() == itemStack.getItem()
+                    && slotStack.stackSize < slotStack.getMaxStackSize()
+                    && itemStack.getItemDamage() == slotStack.getItemDamage()
+                    && ItemStack.areItemStackTagsEqual(itemStack, slotStack)) {
+                        final int dif = MathHelper
+                            .clamp_int(itemStack.stackSize, 1, slotStack.getMaxStackSize() - slotStack.stackSize);
+                        slotStack.stackSize += dif;
+                        itemStack.stackSize -= dif;
+                        changed = true;
+                    }
                 --currentSlot;
             }
             if (changed) {
@@ -186,15 +224,32 @@ public abstract class ContainerMultiPage extends Container {
 
     @Override
     public boolean canDragIntoSlot(final Slot slot) {
-        return slot.slotNumber > 242;
+        return slot.slotNumber >= PLAYER_SLOT_START && slot.slotNumber != lockedContainerSlot();
+    }
+
+    protected final boolean stillHolding(EntityPlayer player, ItemStack stack) {
+        return heldHotbarSlot == player.inventory.currentItem && player.getHeldItem() == stack;
+    }
+
+    private int lockedContainerSlot() {
+        return heldHotbarSlot < 0 ? -1 : PLAYER_SLOT_END - 9 + heldHotbarSlot;
     }
 
     /** Custom slotClick handling big stacks, ported from ContainerInfinityChest. */
     @Override
     public ItemStack slotClick(int slot, final int mouseButton, final int modifier, final EntityPlayer entityPlayer) {
-        if (slot >= 0 && slot < 243 && modifier == 0) {
+        if (slot >= inventorySlots.size() || (slot < 0 && slot != -999)) return null;
+        if (slot == -999 && modifier != 0 && (modifier != 5 || (mouseButton & 3) == 1)) return null;
+        if (heldHotbarSlot >= 0 && (slot == lockedContainerSlot() || modifier == 2 && mouseButton == heldHotbarSlot))
+            return null;
+        if (!entityPlayer.worldObj.isRemote && !canInteractWith(entityPlayer)) return null;
+        if (slot >= 0 && slot < STORAGE_SLOT_COUNT && modifier == 0) {
             final Slot actualSlot = (Slot) inventorySlots.get(slot);
-            final ItemStack slotStack = actualSlot.getStack();
+            ItemStack slotStack = actualSlot.getStack();
+            if (slotStack != null && slotStack.stackSize <= 0) {
+                actualSlot.putStack(null);
+                slotStack = null;
+            }
             final ItemStack playerStack = entityPlayer.inventory.getItemStack();
             if (mouseButton == 0) {
                 if (slotStack == null && playerStack != null) {
@@ -215,6 +270,7 @@ public abstract class ContainerMultiPage extends Container {
                     && ItemStack.areItemStackTagsEqual(playerStack, slotStack)) {
                         if ((long) slotStack.stackSize + (long) playerStack.stackSize <= (long) Integer.MAX_VALUE) {
                             slotStack.stackSize += playerStack.stackSize;
+                            actualSlot.onSlotChanged();
                             entityPlayer.inventory.setItemStack(null);
                         }
                     }
@@ -227,7 +283,7 @@ public abstract class ContainerMultiPage extends Container {
                         putStackWithMerge(actualSlot, newItemStack);
                         if (playerStack.stackSize == 0) entityPlayer.inventory.setItemStack(null);
                     }
-                } else if (slotStack.getItem() == playerStack.getItem()
+                } else if (slotStack.stackSize < Integer.MAX_VALUE && slotStack.getItem() == playerStack.getItem()
                     && playerStack.getItemDamage() == slotStack.getItemDamage()
                     && ItemStack.areItemStackTagsEqual(playerStack, slotStack)) {
                         playerStack.stackSize--;
@@ -263,9 +319,6 @@ public abstract class ContainerMultiPage extends Container {
             if (!ItemStack.areItemStacksEqual(itemstack1, itemstack)) {
                 inventoryItemStacks.set(i, itemstack == null ? null : itemstack.copy());
 
-                final NBTTagCompound nbtTagCompound = new NBTTagCompound();
-                nbtTagCompound.setShort("Slot", (short) i);
-                if (itemstack != null) nbtTagCompound.setInteger("intCount", itemstack.stackSize);
                 for (Object crafter : crafters) if (crafter instanceof EntityPlayerMP)
                     ElinarCurios.networkWrapper.sendTo(new InfiniteBagSlotSync(itemstack, i), (EntityPlayerMP) crafter);
             }
@@ -273,10 +326,9 @@ public abstract class ContainerMultiPage extends Container {
     }
 
     public void syncData(final ItemStack itemStack, final int slot, final int stackSize) {
-        if (itemStack != null) {
-            itemStack.stackSize = stackSize;
-            ((Slot) inventorySlots.get(slot)).putStack(itemStack);
-        } else((Slot) inventorySlots.get(slot)).putStack(null);
+        if (slot < 0 || slot >= inventorySlots.size()) return;
+        if (itemStack != null) itemStack.stackSize = stackSize;
+        ((Slot) inventorySlots.get(slot)).putStack(stackSize > 0 ? itemStack : null);
     }
 
     @Override

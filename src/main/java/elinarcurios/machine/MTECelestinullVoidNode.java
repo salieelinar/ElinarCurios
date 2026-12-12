@@ -18,6 +18,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import elinarcurios.gui.CelestinullVoidNodeGui;
 import elinarcurios.util.ECFormat;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTETieredMachineBlock;
@@ -37,6 +38,7 @@ import gregtech.common.misc.WirelessNetworkManager;
  * {@code BaseMetaTileEntity.injectEnergyUnits} 用 long 做 {@code 电压 * 电流}，且带
  * {@code aIgnoreTooMuchEnergy = true} 直接累加，越界会静默翻负、机器报废。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTECelestinullVoidNode extends MTETieredMachineBlock {
 
     /** 每 tick 能吞进来的上限，同时也是水位预留的「一个整包」。 */

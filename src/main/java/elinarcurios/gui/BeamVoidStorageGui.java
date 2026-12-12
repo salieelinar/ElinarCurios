@@ -3,7 +3,6 @@ package elinarcurios.gui;
 import java.util.Locale;
 
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
@@ -23,7 +22,7 @@ import gregtech.api.modularui2.GTGuiTextures;
 import gtnhlanth.common.beamline.Particle;
 
 /**
- * 束流虚空存储器界面：19 种粒子、每种两行（类型 / 库存，超出高度用滚条）+ 已绑定输入/输出仓数量。
+ * 束流虚空存储器界面：每种粒子两行（类型 / 库存，超出高度用滚条）+ 已绑定输入/输出仓数量。
  *
  * <p>
  * 每行的数字走 {@link LongSyncValue}（每秒由服务端同步一次），粒子名走本 mod 的中文名表。
@@ -105,9 +104,7 @@ public final class BeamVoidStorageGui {
                     new ParentWidget<>().size(10)
                         .background(particle.getTexture()))
                 .child(
-                    IKey.dynamic(
-                        () -> EnumChatFormatting.BLACK
-                            + StatCollector.translateToLocal("elinarcurios.beamvoid.particle." + particle.getName()))
+                    IKey.dynamic(() -> EnumChatFormatting.BLACK + MTEBeamVoidStorage.particleName(particleId))
                         .asWidget()));
         list.child(
             IKey.dynamic(

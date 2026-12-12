@@ -11,6 +11,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 
 import elinarcurios.gui.MTEHatchInputAdjustableGui;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
@@ -33,6 +34,7 @@ import io.netty.buffer.ByteBuf;
  * 拍板记录（2026-10-20）：电压等级按低压（LV，tier 1）；允许调低容量，超出的流体直接销毁；
  * 初始容量 1,028,000 L；上限 2,147,483,647 L（Forge/GT 流体 API 的 int 上限）。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchInputAdjustable extends MTEHatchInput {
 
     /** 允许设置的下限（需求从 1L 起）。 */

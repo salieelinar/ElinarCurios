@@ -1,6 +1,7 @@
 package elinarcurios.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -32,6 +33,11 @@ import elinarcurios.util.BagSettings;
 public final class ClientProxy extends CommonProxy {
 
     @Override
+    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, boolean worn) {
+        BackRenderHandler.updateAppearance(connection, entityId, worn);
+    }
+
+    @Override
     public void preInit() {
         super.preInit();
         // 本 mod 所有物品 tooltip 的末行标识（纯客户端事件）。preInit 里挂上，早于任何 GUI 打开。
@@ -53,10 +59,23 @@ public final class ClientProxy extends CommonProxy {
         }
         ClientRegistry.registerKeyBinding(KeyBindings.openBag);
         ClientRegistry.registerKeyBinding(KeyBindings.openBagOverlay);
+        ClientRegistry.registerKeyBinding(KeyBindings.waypoints);
+        ClientRegistry.registerKeyBinding(KeyBindings.honeycomb);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(WaypointHud.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(WaypointHud.INSTANCE);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(WaypointWorldPicker.INSTANCE);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(WaypointWorldPicker.INSTANCE);
         FMLCommonHandler.instance()
             .bus()
             .register(new KeyInputHandler());
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new BackRenderHandler());
+        BackRenderHandler wearables = new BackRenderHandler();
+        ((IReloadableResourceManager) Minecraft.getMinecraft()
+            .getResourceManager()).registerReloadListener(wearables);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(wearables);
         // 无尽背包浮窗:Forge 事件(绘制/鼠标/键盘)与 FML 事件(tick)分属两条总线,同一个实例都挂。
         final BagOverlayHandler bagOverlayHandler = new BagOverlayHandler();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(bagOverlayHandler);
@@ -157,6 +176,17 @@ public final class ClientProxy extends CommonProxy {
     @Override
     public void handleBagOverlaySync(final BagOverlaySyncPacket message) {
         BagOverlayState.onSync(message);
+    }
+
+    @Override
+    public void receiveWaypoints(final net.minecraft.network.INetHandler connection,
+        final elinarcurios.waypoint.WaypointPacket.Reply reply) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.getNetHandler() != connection || mc.thePlayer == null) return;
+            WaypointHud.INSTANCE.receive(mc, reply);
+            if (mc.currentScreen instanceof GuiWaypointWheel) ((GuiWaypointWheel) mc.currentScreen).receive(reply);
+        });
     }
 
     @Override

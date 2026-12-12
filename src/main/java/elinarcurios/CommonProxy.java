@@ -27,12 +27,14 @@ import elinarcurios.item.ItemElinarFresnelLens;
 import elinarcurios.item.ItemElinarReactorCore;
 import elinarcurios.item.ItemElinarTianxuanCore;
 import elinarcurios.item.ItemInfiniteBackpack;
+import elinarcurios.item.ItemLatexCatSuit;
 import elinarcurios.item.ItemLunchBox;
 import elinarcurios.item.ItemVirtualGoggles;
 import elinarcurios.item.ItemWirelessBattery;
 import elinarcurios.machine.ElinarChunkManager;
 import elinarcurios.machine.ElinarMachines;
 import elinarcurios.meout.MEOutputFlushHandler;
+import elinarcurios.network.BagAppearancePacket;
 import elinarcurios.network.BagOverlayBuffPacket;
 import elinarcurios.network.BagOverlayClickPacket;
 import elinarcurios.network.BagOverlayPagePacket;
@@ -70,6 +72,8 @@ import elinarcurios.recipe.ReactorCoreRecipes;
 import elinarcurios.recipe.UniversalManaPoolRecipes;
 import elinarcurios.recipe.WirelessBatteryRecipes;
 import elinarcurios.util.PeaceTotemHandler;
+import elinarcurios.waypoint.WaypointPacket;
+import elinarcurios.waypoint.WaypointServer;
 
 public class CommonProxy {
 
@@ -83,6 +87,7 @@ public class CommonProxy {
         ItemInfiniteBackpack.instance = item;
         GameRegistry.registerItem(item, "InfiniteBackpack");
         ItemCatSuitArmor.register();
+        ItemLatexCatSuit.register();
 
         // Thaumcraft soft-integration: rod/cap + wand item (both sides, see §5.13).
         // The guard MUST be at the call site, not inside ThaumcraftCompat: its class
@@ -219,32 +224,14 @@ public class CommonProxy {
             .bus()
             .register(new elinarcurios.command.GtidExportHandler());
 
-        final int[] ids = { 0 };
+        // Preserve the existing wire IDs, including the bidirectional confirmation reply.
         final SimpleNetworkWrapper net = ElinarCurios.networkWrapper;
-        net.registerMessage(InfiniteBagSlotSync.Handler.class, InfiniteBagSlotSync.class, ids[0]++, Side.SERVER);
-        net.registerMessage(InfiniteBagSlotSync.Handler.class, InfiniteBagSlotSync.class, ids[0]++, Side.CLIENT);
-        net.registerMessage(InfiniteBagClick.Handler.class, InfiniteBagClick.class, ids[0]++, Side.SERVER);
-        net.registerMessage(InfiniteBagClick.Handler.class, InfiniteBagClick.class, ids[0]++, Side.CLIENT);
-        net.registerMessage(
-            InfiniteBagConfirmation.Handler.class,
-            InfiniteBagConfirmation.class,
-            ids[0]++,
-            Side.SERVER);
-        net.registerMessage(
-            InfiniteBagConfirmation.Handler.class,
-            InfiniteBagConfirmation.class,
-            ids[0]++,
-            Side.CLIENT);
-        net.registerMessage(
-            InfiniteBagSyncAllSlots.Handler.class,
-            InfiniteBagSyncAllSlots.class,
-            ids[0]++,
-            Side.SERVER);
-        net.registerMessage(
-            InfiniteBagSyncAllSlots.Handler.class,
-            InfiniteBagSyncAllSlots.class,
-            ids[0]++,
-            Side.CLIENT);
+        net.registerMessage(InfiniteBagSlotSync.Handler.class, InfiniteBagSlotSync.class, 1, Side.CLIENT);
+        net.registerMessage(InfiniteBagClick.Handler.class, InfiniteBagClick.class, 3, Side.SERVER);
+        net.registerMessage(InfiniteBagConfirmation.Handler.class, InfiniteBagConfirmation.class, 4, Side.SERVER);
+        net.registerMessage(InfiniteBagConfirmation.Handler.class, InfiniteBagConfirmation.class, 5, Side.CLIENT);
+        net.registerMessage(InfiniteBagSyncAllSlots.Handler.class, InfiniteBagSyncAllSlots.class, 7, Side.CLIENT);
+        final int[] ids = { 8 };
         net.registerMessage(OpenBagPacket.class, OpenBagPacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(EquipUnequipBagPacket.class, EquipUnequipBagPacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(SyncBagPacket.class, SyncBagPacket.Message.class, ids[0]++, Side.CLIENT);
@@ -288,7 +275,15 @@ public class CommonProxy {
         net.registerMessage(BagOverlayPagePacket.class, BagOverlayPagePacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(BagOverlayBuffPacket.class, BagOverlayBuffPacket.Message.class, ids[0]++, Side.SERVER);
         net.registerMessage(BagOverlaySyncPacket.Handler.class, BagOverlaySyncPacket.class, ids[0]++, Side.CLIENT);
+        net.registerMessage(BagAppearancePacket.Handler.class, BagAppearancePacket.class, ids[0]++, Side.CLIENT);
+        net.registerMessage(WaypointPacket.Handler.class, WaypointPacket.class, ids[0]++, Side.SERVER);
+        net.registerMessage(WaypointPacket.Receiver.class, WaypointPacket.Reply.class, ids[0]++, Side.CLIENT);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new WaypointServer());
     }
+
+    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, boolean worn) {}
 
     public void init() {
         // 天玄·虚空电池合成表(2026-09-03 起可合成);其余 mod 物品仍无配方,
@@ -302,11 +297,6 @@ public class CommonProxy {
             // 菲涅尔透镜:8 玻璃板围 1 块 IC2 中子反射板。
             FresnelLensRecipes.register();
         }
-        // 高级装配线:机器本体在 preInit 由 ElinarMachines 注册,这里只补配方
-        // (原型配方,搬到 ElinarCurios 后保持与独立验证版一致;正式平衡配方另行替换)。
-        if (Loader.isModLoaded("gregtech")) {
-            HighTierAssemblyLineRecipes.register();
-        }
         // 寰宇魔法池：1 普通池 + 8 混沌之源；Botania 的 ModBlocks.pool 在 init 阶段已就绪。
         if (Loader.isModLoaded("Botania")) {
             UniversalManaPoolRecipes.register();
@@ -318,6 +308,7 @@ public class CommonProxy {
         if (Loader.isModLoaded("gregtech")) {
             // 混沌之源：9 龙蛋 → 1，UV 电压 / 60 秒（格雷压缩机配方）。
             ChaosOriginRecipes.register();
+            HighTierAssemblyLineRecipes.register();
         }
         // StructureLib 的「多方块机器全息投影仪」在生存自动搭建时通过 InventoryUtility 的注册表
         // 寻找方块来源。把无尽背包注册进去（穿在身上 / 放在物品栏两种形态都覆盖）。
@@ -373,6 +364,9 @@ public class CommonProxy {
 
     /** Server -> client floating backpack overlay snapshot (client-only implementation). */
     public void handleBagOverlaySync(final BagOverlaySyncPacket message) {}
+
+    public void receiveWaypoints(final net.minecraft.network.INetHandler connection,
+        final WaypointPacket.Reply reply) {}
 
     public EntityPlayer getPlayerEntity(final MessageContext context) {
         return context.getServerHandler().playerEntity;

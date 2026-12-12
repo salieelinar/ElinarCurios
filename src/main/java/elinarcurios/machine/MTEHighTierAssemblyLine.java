@@ -18,6 +18,7 @@ import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 import static gregtech.api.util.GTStructureUtility.chainAllGlasses;
 import static gregtech.api.util.GTStructureUtility.ofHatchAdder;
 import static gregtech.api.util.GTUtility.validMTEList;
+import static net.minecraft.util.StatCollector.translateToLocal;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -29,8 +30,6 @@ import java.util.Set;
 import javax.annotation.Nonnull;
 
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
@@ -45,6 +44,7 @@ import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Textures;
 import gregtech.api.enums.VoidingMode;
+import gregtech.api.enums.VoltageIndex;
 import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -78,7 +78,7 @@ import gregtech.common.misc.GTStructureChannels;
  * <ol>
  * <li>{@code 'e'} 能源仓位接受 {@link HatchElement#Energy} + {@link HatchElement#ExoticEnergy} +
  * GTNL 的并行控制仓（软依赖）；</li>
- * <li>并行上限来自 GTNL 的并行控制仓（有仓时用仓的 GUI 值），否则 GTNL 已安装=8、未安装=64；</li>
+ * <li>基础并行从 LuV 的 64 起逐级乘 4，选装 GTNL 并行控制仓时按仓的 GUI 值运行；</li>
  * <li>{@code checkProcessing} 在保留原版"每片一个总线、按 NEI 顺序取料"的前提下，按
  * {@code min(输入允许份数, 并行上限, 功率允许份数)} 做真并行。</li>
  * </ol>
@@ -86,27 +86,24 @@ import gregtech.common.misc.GTStructureChannels;
  * <p>
  * 等级门保持原版装配线的 {@code avg × 4}——两个 LuV 能源仓直接解锁 ZPM 配方。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHighTierAssemblyLine extends MTEExtendedPowerMultiBlockBase<MTEHighTierAssemblyLine>
     implements ISurvivalConstructable, ICasingTextureProvider {
 
     /** GTNL 并行控制仓的类名（软依赖，不编译期引用）。 */
     private static final String GTNL_PARALLEL_HATCH_CLASS = "com.science.gtnl.common.machine.hatch.ParallelControllerHatch";
     private static final Class<?> GTNL_PARALLEL_HATCH;
-    private static final boolean GTNL_LOADED;
 
     static {
         Class<?> clazz = null;
-        boolean loaded = false;
         try {
             if (Loader.isModLoaded("sciencenotleisure")) {
                 clazz = Class.forName(GTNL_PARALLEL_HATCH_CLASS);
-                loaded = true;
             }
         } catch (Throwable ignored) {
             // GTNL 不在或类名变了：降级为无并行控制仓
         }
         GTNL_PARALLEL_HATCH = clazz;
-        GTNL_LOADED = loaded;
     }
 
     public ArrayList<MTEHatchDataAccess> mDataAccessHatches = new ArrayList<>();
@@ -184,52 +181,38 @@ public class MTEHighTierAssemblyLine extends MTEExtendedPowerMultiBlockBase<MTEH
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         final MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        tt.addMachineType("High-Tier Assembly Line, HTAL")
-            .addInfo("An Assembly Line clone that accepts Multi-Amp / Laser energy hatches")
-            .addInfo("Parallel: 8 when GTNL is loaded, 64 when it is not")
-            .addInfo("A GTNL Parallel Controller Hatch overrides the parallel cap")
-            .addInfo("Two LuV energy hatches unlock ZPM recipes (voltage boost)")
-            .addSupportAny()
-            .addMaxTierSkips(1)
+        tt.addMachineType(translateToLocal("gt.blockmachines.elinar.machine.high_tier_assemblyline.name"))
+            .addInfo(translateToLocal("elinarcurios.htal.operation"))
+            .addInfo(translateToLocal("elinarcurios.htal.parallel.voltage"))
+            .addInfo(translateToLocal("elinarcurios.htal.energy"))
+            .addInfo(translateToLocal("elinarcurios.htal.parallel.hatch"))
             .beginVariableStructureBlock(5, 16, 4, 4, 3, 3, false)
-            .addController("First slice, 3rd layer")
+            .addController(translateToLocal("elinarcurios.htal.structure.controller"))
             .addMiscHatch(
                 "1",
-                StatCollector.translateToLocal("GT5U.tooltip.structure.data_access_hatch"),
-                "Any grate machine casing NOT on first slice",
+                translateToLocal("GT5U.tooltip.structure.data_access_hatch"),
+                translateToLocal("elinarcurios.htal.structure.data"),
                 3)
-            .addEnergyHatch("1+", "Any layer 4 casing", 4)
-            .addMaintenanceHatch("1", "Any layer 1 side casing", 1)
-            .addInputBus("5-16", "Bottom center of each slice", 2)
-            .addInputHatch("1-4", "Any layer 1 side casing", 1)
-            .addOutputBus("1", "Any layer 1 casing on last slice", 1)
+            .addEnergyHatch("1+", translateToLocal("elinarcurios.htal.structure.energy"), 4)
+            .addMaintenanceHatch("1", translateToLocal("elinarcurios.htal.structure.side"), 1)
+            .addInputBus("5-16", translateToLocal("elinarcurios.htal.structure.bus"), 2)
+            .addInputHatch("1-4", translateToLocal("elinarcurios.htal.structure.side"), 1)
+            .addOutputBus("1", translateToLocal("elinarcurios.htal.structure.output"), 1)
             .addStructureInfo("")
-            .addStructureInfo(StatCollector.translateToLocal("GT5U.MBTT.Structure.Base"))
-            .addCasing("10", "Any Tiered Glass", false)
-            .addCasing("8", "Grate Machine Casing", false)
-            .addCasing("4-8", "Solid Steel Machine Casing", false)
-            .addCasing("5", "Assembly Line Casing", false)
-            .addCasing("5", "Assembler Machine Casing", false)
+            .addStructureInfo(translateToLocal("GT5U.MBTT.Structure.Base"))
+            .addCasing("10", translateToLocal("elinarcurios.htal.structure.glass"), false)
+            .addCasing("8", translateToLocal("elinarcurios.htal.structure.grate"), false)
+            .addCasing("4-8", translateToLocal("elinarcurios.htal.structure.steel"), false)
+            .addCasing("5", translateToLocal("elinarcurios.htal.structure.line"), false)
+            .addCasing("5", translateToLocal("elinarcurios.htal.structure.assembler"), false)
             .addStructureInfo("")
-            .addStructureInfo(StatCollector.translateToLocal("GT5U.MBTT.Structure.Slice"))
-            .addStructureInfo(
-                EnumChatFormatting.WHITE + "Layer 4: "
-                    + EnumChatFormatting.GRAY
-                    + "Empty, Solid Steel Machine Casing / Energy / Parallel Controller, Empty")
-            .addStructureInfo(
-                EnumChatFormatting.WHITE + "Layer 3: "
-                    + EnumChatFormatting.GRAY
-                    + "Grate Machine Casing, Assembler Machine Casing, Grate Machine Casing")
-            .addStructureInfo(
-                EnumChatFormatting.WHITE + "Layer 2: "
-                    + EnumChatFormatting.GRAY
-                    + "Any Tiered Glass, Assembly Line Casing, Any Tiered Glass")
-            .addStructureInfo(
-                EnumChatFormatting.WHITE + "Layer 1: "
-                    + EnumChatFormatting.GRAY
-                    + "Solid Steel Machine Casing, Input Bus, Solid Steel Machine Casing")
+            .addStructureInfo(translateToLocal("GT5U.MBTT.Structure.Slice"))
+            .addStructureInfo(translateToLocal("elinarcurios.htal.structure.layer4"))
+            .addStructureInfo(translateToLocal("elinarcurios.htal.structure.layer3"))
+            .addStructureInfo(translateToLocal("elinarcurios.htal.structure.layer2"))
+            .addStructureInfo(translateToLocal("elinarcurios.htal.structure.layer1"))
             .addStructureInfo("")
-            .addStructureFooter("Up to 16 total slices, each one allows for 1 more item in recipes")
+            .addStructureFooter(translateToLocal("elinarcurios.htal.structure.length"))
             .addSubChannel(GTStructureChannels.STRUCTURE_LENGTH)
             .addSubChannel(GTStructureChannels.BOROGLASS)
             .toolTipFinisher();
@@ -281,6 +264,7 @@ public class MTEHighTierAssemblyLine extends MTEExtendedPowerMultiBlockBase<MTEH
         int[] tStacks = GTValues.emptyIntArray;
         FluidStack[] tFluids = GTValues.emptyFluidStackArray;
         long averageVoltage = getAverageInputVoltage();
+        int parallelCap = getParallelCap(averageVoltage);
         long maxAmp = getMaxInputAmps();
         // 只有"恰好 1 个普通 2A 仓"时才关闭安培超频；其它组合（多安/激光/混合）都启用。
         boolean amperageOC = !(mEnergyHatches.size() == 1 && mExoticEnergyHatches.isEmpty());
@@ -334,7 +318,6 @@ public class MTEHighTierAssemblyLine extends MTEExtendedPowerMultiBlockBase<MTEH
             // 4) 并行上限 = min(输入, GTNL/默认并行上限, 功率)
             long powerPool = averageVoltage * maxAmp;
             int powerLimited = (int) Math.max(1, Math.min(Integer.MAX_VALUE, powerPool / Math.max(1L, tRecipe.mEUt)));
-            int parallelCap = getMaxParallelRecipes();
             int originalMaxParallel = Math.max(1, Math.min(inputLimited, Math.min(parallelCap, powerLimited)));
             maxParallel = originalMaxParallel;
 
@@ -611,11 +594,12 @@ public class MTEHighTierAssemblyLine extends MTEExtendedPowerMultiBlockBase<MTEH
         mParallelControllerHatches.clear();
     }
 
-    /**
-     * 并行上限：GTNL 并行控制仓存在时用它的 GUI 值；否则 GTNL 已安装=8、未安装=64。
-     */
     @Override
     public int getMaxParallelRecipes() {
+        return getParallelCap(getAverageInputVoltage());
+    }
+
+    private int getParallelCap(long voltage) {
         if (!mParallelControllerHatches.isEmpty()) {
             MTEHatch hatch = mParallelControllerHatches.get(0);
             try {
@@ -629,7 +613,16 @@ public class MTEHighTierAssemblyLine extends MTEExtendedPowerMultiBlockBase<MTEH
                 // 反射失败时按默认值
             }
         }
-        return GTNL_LOADED ? 8 : 64;
+        return getVoltageParallel(voltage);
+    }
+
+    private static int getVoltageParallel(long voltage) {
+        if (voltage < GTValues.V[VoltageIndex.LuV]) return 1;
+        int parallel = 64;
+        for (int tier = VoltageIndex.ZPM; tier <= VoltageIndex.MAX && voltage >= GTValues.V[tier]; tier++) {
+            parallel *= 4;
+        }
+        return parallel;
     }
 
     private static boolean isGtnlParallelController(IMetaTileEntity mte) {

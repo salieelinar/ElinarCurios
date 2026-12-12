@@ -27,8 +27,10 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import elinarcurios.Config;
+import elinarcurios.ElinarCurios;
 import elinarcurios.compat.WitcheryPowerCompat;
 import elinarcurios.item.ItemInfiniteBackpack;
+import elinarcurios.network.BagAppearancePacket;
 import elinarcurios.util.BagUtils;
 import elinarcurios.util.DisarmGuard;
 import elinarcurios.util.DragonBuffs;
@@ -49,6 +51,24 @@ public class PlayerEventHandler {
             if (BagProperty.get(player) == null) {
                 BagProperty.register(player);
             }
+        }
+    }
+
+    @SubscribeEvent
+    public void onStartTracking(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking event) {
+        if (event.entityPlayer instanceof EntityPlayerMP && event.target instanceof EntityPlayer) {
+            boolean worn = BagUtils.isWearingInfiniteBackpack((EntityPlayer) event.target);
+            ElinarCurios.networkWrapper
+                .sendTo(new BagAppearancePacket(event.target.getEntityId(), worn), (EntityPlayerMP) event.entityPlayer);
+        }
+    }
+
+    @SubscribeEvent
+    public void onStopTracking(net.minecraftforge.event.entity.player.PlayerEvent.StopTracking event) {
+        if (event.entityPlayer instanceof EntityPlayerMP && event.target instanceof EntityPlayer) {
+            ElinarCurios.networkWrapper.sendTo(
+                new BagAppearancePacket(event.target.getEntityId(), false),
+                (EntityPlayerMP) event.entityPlayer);
         }
     }
 

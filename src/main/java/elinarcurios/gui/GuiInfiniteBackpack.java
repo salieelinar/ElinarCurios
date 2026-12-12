@@ -65,6 +65,8 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private static final int BTN_EXTRA_DONE = 201;
     private static final int BTN_EXTRA_BASE = 300;
     private static final int BTN_EXTRA_PAGE_BASE = 400;
+    private static final int CONFIG_PAGE_SLOTS = 8;
+    private static final int ACTIVE_CONFIG_PAGES = 4;
     private static final int PANEL_WIDTH = 420;
     private static final int PANEL_HEIGHT = 236;
     private static final int ROW_TOP = 51;
@@ -199,16 +201,19 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 15,
                 I18n.format("button.elinarcurios.extra.done"),
                 Style.ACTION));
-        for (int page = 1; page <= 3; page++) {
-            buttonList.add(
-                new BackpackButton(
-                    BTN_EXTRA_PAGE_BASE + page,
-                    x + 16,
-                    y + 51 + (page - 1) * 21,
-                    83,
-                    17,
-                    ui("category." + page),
-                    Style.CATEGORY).withCategoryIcon(page - 1));
+        for (int page = 1; page <= CONFIG_PAGE_SLOTS; page++) {
+            boolean available = page <= ACTIVE_CONFIG_PAGES;
+            BackpackButton tab = new BackpackButton(
+                BTN_EXTRA_PAGE_BASE + page,
+                x + 16,
+                y + 51 + (page - 1) * 21,
+                83,
+                17,
+                ui(available ? "category." + page : "category.pending"),
+                available ? Style.CATEGORY : Style.PENDING);
+            tab.enabled = available;
+            if (available) tab.withCategoryIcon(page - 1);
+            buttonList.add(tab);
         }
         for (int id = 0; id < BagSettings.COUNT; id++) {
             if (!BackpackBuffHandler.isAvailable(id)) continue;
@@ -247,7 +252,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         refreshExtraConfig();
     }
 
-    /** Shows only the controls of the current page (pages 1-3), plus the page buttons. */
+    /** Shows the current page's controls and all category buttons. */
     private void refreshConfigVisibility() {
         for (Object o : buttonList) {
             final GuiButton b = (GuiButton) o;
@@ -293,7 +298,8 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private int valueSettingAt(final int mouseX, final int mouseY) {
         if (mouseX < panelX() + VALUE_BOX_X || mouseX >= panelX() + VALUE_BOX_X + VALUE_BOX_WIDTH) return -1;
         for (int id = 0; id < BagSettings.COUNT; id++) {
-            if (BagSettings.pageOf(id) != configPage || BagSettings.isBoolean(id)
+            if (BagSettings.pageOf(id) != configPage || id == BagSettings.HUD_RANGE
+                || BagSettings.isBoolean(id)
                 || !BackpackBuffHandler.isAvailable(id)) continue;
             if (mouseY >= rowY(id) && mouseY < rowY(id) + 12) return id;
         }
@@ -369,7 +375,8 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         if (BagSettings.isBoolean(settingId)) {
             next = current != 0F ? 0F : 1F;
         } else {
-            final float step = BagSettings.step(settingId) * (isShiftKeyDown() ? 10F : 1F);
+            final float step = BagSettings.step(settingId)
+                * (isShiftKeyDown() && settingId != BagSettings.HUD_RANGE ? 10F : 1F);
             next = action == 1 ? current + step : current - step;
         }
         final float stored = BagSettings.set(bag, settingId, next);
@@ -598,6 +605,10 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     }
 
     private String valueLabel(final int id, final float value) {
+        if (id == BagSettings.HUD_RANGE) {
+            int range = BagSettings.hudRange(value);
+            return range == Integer.MAX_VALUE ? I18n.format("elinarcurios.config.unlimited") : Integer.toString(range);
+        }
         if (id == BagSettings.ITEM_MAGNET_RADIUS && value == 0F) return stateLabel(false);
         if (BagSettings.pageOf(id) == 1) return String.format(java.util.Locale.ROOT, "%.1f", value);
         return Integer.toString(Math.round(value));
@@ -611,11 +622,9 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         BackpackButton.background(mc, BackpackButton.SETTINGS, x, y, PANEL_WIDTH, PANEL_HEIGHT);
         fontRendererObj.drawString(I18n.format("elinarcurios.config.title"), x + 40, y + 10, BackpackButton.INK);
         fontRendererObj.drawString(ui("categories"), x + 17, y + 37, BackpackButton.MUTED);
-        String bagName = I18n.format("container.infiniteBackpack");
-        fontRendererObj
-            .drawString(bagName, x + 58 - fontRendererObj.getStringWidth(bagName) / 2, y + 193, BackpackButton.MUTED);
         fontRendererObj.drawString(ui("category." + configPage), x + 115, y + 35, BackpackButton.INK);
-        fontRendererObj.drawString("0" + configPage + " / 03", x + 366, y + 35, BackpackButton.MUTED);
+        fontRendererObj
+            .drawString("0" + configPage + " / 0" + CONFIG_PAGE_SLOTS, x + 366, y + 35, BackpackButton.MUTED);
         if (configPage == 2) {
             drawGroupTitle(BagSettings.HEALTH_BONUS, "health");
             drawGroupTitle(BagSettings.BUFF_RESISTANCE, "buffs");

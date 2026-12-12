@@ -6,11 +6,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
@@ -58,6 +60,7 @@ import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.misc.WirelessNetworkManager;
+import gregtech.common.misc.spaceprojects.SpaceProjectManager;
 import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
 
@@ -67,6 +70,7 @@ import mcp.mobius.waila.api.IWailaDataAccessor;
  * <p>
  * 控制器单方块即可成型，直接使用 GT 的 MTEMultiBlockBaseGui。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTEComprehensiveMiningPlant>
     implements IGridProxyable, IActionHost, ISurvivalConstructable {
 
@@ -115,6 +119,7 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     private transient GTUtility.ItemId[] oreTable;
     private transient double[] oreChance;
     private transient double[] oreCredit;
+    private transient boolean productionRatesReady;
 
     private transient AENetworkProxy proxy;
     private transient BaseActionSource actionSource;
@@ -152,6 +157,21 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     @Override
     protected gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui<?> getGui() {
         return new elinarcurios.gui.InfMinerGui(this);
+    }
+
+    public boolean ownsPowerNetwork(EntityPlayer player) {
+        return owner != null && player.getUniqueID()
+            .equals(SpaceProjectManager.getLeader(owner));
+    }
+
+    public boolean canConfigure(EntityPlayer player) {
+        return player != null && (player.canCommandSenderUseCommand(2, "Elinar") || ownsPowerNetwork(player));
+    }
+
+    @Override
+    public boolean onRightclick(IGregTechTileEntity base, EntityPlayer player) {
+        if (base.isServerSide() && !canConfigure(player)) return false;
+        return super.onRightclick(base, player);
     }
 
     public int getConfiguredOre() {
@@ -285,20 +305,28 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
      * @return 机器正在运行时无线电网是否够付新容量的缓冲（false = 只按现有缓冲继续跑）
      */
     public boolean applyConfiguredParallel() {
-        oreParallel = Math.max(1, Math.min(MAX_ORE_PARALLEL, configuredOre));
-        fluidParallel = Math.max(0, Math.min(MAX_FLUID_PARALLEL, configuredFluid));
-        // 并行调低后缓冲上限变小：多出来的电量退回无线电网，别静默吞掉。
-        long cap = bufferCapacity();
-        if (energyBuffer > cap) {
-            if (owner != null) WirelessNetworkManager.addEUToGlobalEnergyMap(owner, energyBuffer - cap);
-            energyBuffer = cap;
-        }
-        computeDropMap();
-        computeFluids();
-        boolean energyOk = true;
-        if (mMachine && isWorkEnabled()) energyOk = refillEnergy();
+        applyProductionSettings();
+        boolean energyOk = !mMachine || !isWorkEnabled() || refillEnergy(bufferCapacity());
         markMachineDirty();
         return energyOk;
+    }
+
+    private void applyProductionSettings() {
+        int nextOre = Math.max(1, Math.min(MAX_ORE_PARALLEL, configuredOre));
+        int nextFluid = Math.max(0, Math.min(MAX_FLUID_PARALLEL, configuredFluid));
+        if (nextOre != oreParallel || nextFluid != fluidParallel) settlePending();
+        oreParallel = nextOre;
+        fluidParallel = nextFluid;
+        long cap = bufferCapacity();
+        if (energyBuffer > cap && owner != null
+            && WirelessNetworkManager.addEUToGlobalEnergyMap(owner, energyBuffer - cap)) energyBuffer = cap;
+        rebuildProductionRates();
+    }
+
+    private void rebuildProductionRates() {
+        computeDropMap();
+        computeFluids();
+        productionRatesReady = true;
     }
 
     @Override
@@ -350,18 +378,19 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         int flush = Math.max(1, flushIntervalSeconds());
-        return new MultiblockTooltipBuilder().addMachineType("Miner, CMP")
-            .addInfo("综合资源采集集合体")
-            .addInfo("每一并行消耗32768EU/t（LuV）")
-            .addInfo("矿石并行 64矿石/秒")
-            .addInfo("流体并行 一权重/秒")
-            .addInfo("三种产出模式（GUI 并行面板切换，或 /Elinar setore mod1~3）：")
-            .addInfo(" mod1 实时：每秒结算直接倾倒进 AE")
-            .addInfo(" mod2 汇集：每秒产进缓存，每 " + flush + " 秒批量倾倒")
-            .addInfo(" mod3 结算：每 " + flush + " 秒才结算产出并倾倒")
-            .addInfo("倾倒间隔见 config: infMinerFlushSeconds")
-            .addInfo("放置连接个人无线网络，通过AE输出资源")
-            .addInfo("自带区块加载，服务器重启后自动恢复")
+        return new MultiblockTooltipBuilder()
+            .addMachineType(StatCollector.translateToLocal("elinarcurios.miner.desc.type"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.summary"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.power"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.ore"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.fluid"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.modes"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.realtime"))
+            .addInfo(StatCollector.translateToLocalFormatted("elinarcurios.miner.desc.gather", flush))
+            .addInfo(StatCollector.translateToLocalFormatted("elinarcurios.miner.desc.settle", flush))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.interval"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.network"))
+            .addInfo(StatCollector.translateToLocal("elinarcurios.miner.desc.chunk"))
             .toolTipFinisher("Elinar");
     }
 
@@ -488,7 +517,7 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
 
         workTicks++;
         long perTick = (long) (oreParallel + fluidParallel) * EU_PER_PARALLEL;
-        if (energyBuffer < perTick) {
+        if (energyBuffer < perTick && !refillEnergy(getPerSecondEUt())) {
             base.disableWorking();
             return;
         }
@@ -515,25 +544,15 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
             // 结算档的产物显示跟着结算刷新；另外两档照旧每秒刷新。
             if (flushDue || mode != MODE_SETTLE) updateDisplayOutputs();
         }
-        if (aTick % REFILL_INTERVAL == 0 && !refillEnergy()) {
-            base.disableWorking();
-        }
+        if (aTick % REFILL_INTERVAL == 0) refillEnergy(bufferCapacity());
     }
 
     private void onWorkStart() {
-        oreParallel = Math.max(1, Math.min(MAX_ORE_PARALLEL, configuredOre));
-        fluidParallel = Math.max(0, Math.min(MAX_FLUID_PARALLEL, configuredFluid));
-        computeDropMap();
-        computeFluids();
+        applyProductionSettings();
         flushCounter = 0;
-        energyBuffer = 0L;
-        if (!refillEnergy()) {
-            long oneSecond = (long) (oreParallel + fluidParallel) * EU_PER_PARALLEL * TICKS_PER_SECOND;
-            if (owner == null || !WirelessNetworkManager.addEUToGlobalEnergyMap(owner, -oneSecond)) {
-                ((BaseMetaTileEntity) getBaseMetaTileEntity()).disableWorking();
-                return;
-            }
-            energyBuffer = oneSecond;
+        if (!refillEnergy(bufferCapacity()) && !refillEnergy(getPerSecondEUt()) && energyBuffer < getPerTickEUt()) {
+            ((BaseMetaTileEntity) getBaseMetaTileEntity()).disableWorking();
+            return;
         }
         loadChunk();
     }
@@ -624,6 +643,7 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     private void settlePending() {
         int seconds = settleSeconds;
         if (seconds <= 0) return;
+        if (!productionRatesReady) rebuildProductionRates();
         settleSeconds = 0;
         generateOres(seconds);
         generateFluid(seconds);
@@ -701,11 +721,10 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         return (long) (oreParallel + fluidParallel) * EU_PER_PARALLEL * TICKS_PER_SECOND * 60L * 2L;
     }
 
-    private boolean refillEnergy() {
-        if (owner == null) return false;
-        long need = bufferCapacity() - energyBuffer;
+    private boolean refillEnergy(long target) {
+        long need = target - energyBuffer;
         if (need <= 0L) return true;
-        boolean ok = WirelessNetworkManager.addEUToGlobalEnergyMap(owner, -need);
+        boolean ok = owner != null && WirelessNetworkManager.addEUToGlobalEnergyMap(owner, -need);
         if (ok) energyBuffer += need;
         return ok;
     }
@@ -866,6 +885,7 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
+        productionRatesReady = false;
         oreParallel = Math.max(1, Math.min(MAX_ORE_PARALLEL, aNBT.getInteger("oreParallel")));
         fluidParallel = Math.max(0, Math.min(MAX_FLUID_PARALLEL, aNBT.getInteger("fluidParallel")));
         configuredOre = aNBT.hasKey("configuredOre") ? aNBT.getInteger("configuredOre") : oreParallel;
@@ -879,7 +899,7 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         // 结算档的“未结算秒数”也存盘：重启/读档不白丢最多一个间隔的产出（clamp 到间隔以内）。
         int maxPending = Math.max(0, getIntervalSeconds() - 1);
         settleSeconds = Math.max(0, Math.min(maxPending, aNBT.getInteger("settleSeconds")));
-        energyBuffer = aNBT.getLong("energyBuffer");
+        energyBuffer = Math.max(0L, aNBT.getLong("energyBuffer"));
         String ownerRaw = aNBT.getString("owner");
         if (ownerRaw != null && !ownerRaw.isEmpty()) {
             try {
@@ -944,8 +964,8 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     }
 
     @Override
-    public boolean isUseableByPlayer(net.minecraft.entity.player.EntityPlayer player) {
-        return true;
+    public boolean isUseableByPlayer(EntityPlayer player) {
+        return player != null && (player.worldObj.isRemote || canConfigure(player));
     }
 
     @Override

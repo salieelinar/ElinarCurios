@@ -20,6 +20,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import elinarcurios.beam.BeamVoidLink;
 import elinarcurios.gui.BeamVoidOutputGui;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
@@ -62,6 +63,7 @@ import gtnhlanth.common.tileentity.MTETargetChamber;
  * </ul>
  * 另外对束流合成器会读它的 {@code getBufferMap()} 算剩余空间，<b>缓存满就一颗粒子都不发</b>。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBeamVoidHatch {
 
     /** 输出聚焦恒定值（芷若 2026-11-14 定：99）。 */
@@ -100,16 +102,9 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     private boolean followRedstone = false;
 
     // 运行期状态（不持久化）
-    private long pendingDeduct = 0L;
-
-    private int pendingParticleId = -1;
-
-    private int activeTicks = 0;
-
-    /** 上一 tick 采到的机器进度（-1 = 还没采到）；用于靶室"按进度扣料"。 */
-    private int lastProgressSample = -1;
-
-    private boolean progressAdvanced;
+    private MTEBeamVoidStorage.BeamReservation offer;
+    private MTEMultiBlockBase offeredTo;
+    private int initialProgress;
 
     private BeamInformation lastSent = null;
 
@@ -135,12 +130,11 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         if (!aBaseMetaTileEntity.isServerSide()) return;
 
-        final MTEMultiBlockBase controller = findController();
-        observeConsumption(aBaseMetaTileEntity, controller);
-
         if (aTick % 20L == 0L) {
-            settleLastSecond(aBaseMetaTileEntity, controller);
-            grant(aBaseMetaTileEntity, controller);
+            endOffer();
+            grant(aBaseMetaTileEntity, findController());
+        } else {
+            observeConsumption();
         }
 
         aBaseMetaTileEntity.setActive(this.dataPacket != null);
@@ -149,77 +143,53 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     /**
      * 每 tick 采样：①包被清空 = 机器真吃掉了 → 立刻扣；②记录进度是否动过（靶室按进度扣料）。
      */
-    private void observeConsumption(IGregTechTileEntity base, MTEMultiBlockBase controller) {
-        if (controller != null) {
-            // 进度采样：只有机器真在推进（说明它确实在按我们的束流干活）才计入
-            final int progress = controller.getProgresstime();
-            if (lastProgressSample >= 0 && progress != lastProgressSample) progressAdvanced = true;
-            lastProgressSample = progress;
+    void observeConsumption() {
+        if (offer == null) return;
+        boolean used = dataPacket == null;
+        if (offeredTo instanceof MTETargetChamber) {
+            used |= offeredTo.getProgresstime() != initialProgress;
+        } else if (offeredTo != null) {
+            IGregTechTileEntity controller = offeredTo.getBaseMetaTileEntity();
+            used |= controller != null && controller.isActive();
         }
-        if (pendingDeduct <= 0L) return;
-        if (this.dataPacket == null) {
-            charge(base, pendingParticleId, pendingDeduct);
-            pendingDeduct = 0L;
-            return;
-        }
-        if (controller != null && !(controller instanceof MTETargetChamber)) {
-            final IGregTechTileEntity ctl = controller.getBaseMetaTileEntity();
-            if (ctl != null && ctl.isActive()) activeTicks++;
-        }
+        if (used) offer.charge();
     }
 
-    /**
-     * 秒末结算：
-     * <ul>
-     * <li>靶室：按「这一秒进度有没有动」扣 —— 它只读不清空，且能量/粒子不匹配时进度不走，
-     * 用 isActive 会误扣（机器卡着也算在跑）；</li>
-     * <li>其它（LHC/加速器/分裂器…）：按「这一秒机器是否在跑」扣，它们的运行就意味着在用通量。</li>
-     * </ul>
-     */
-    private void settleLastSecond(IGregTechTileEntity base, MTEMultiBlockBase controller) {
-        if (pendingDeduct > 0L) {
-            final boolean consumed = controller instanceof MTETargetChamber ? progressAdvanced : activeTicks > 0;
-            if (consumed) charge(base, pendingParticleId, pendingDeduct);
+    private void endOffer() {
+        if (offer != null) {
+            observeConsumption();
+            offer.finish();
+            offer = null;
         }
-        pendingDeduct = 0L;
-        activeTicks = 0;
-        progressAdvanced = false;
+        offeredTo = null;
     }
 
-    private void charge(IGregTechTileEntity base, int pid, long amount) {
-        if (pid < 0 || amount <= 0L) return;
-        final MTEBeamVoidStorage storage = findStorage();
-        if (storage != null) storage.tryConsume(pid, amount);
-    }
-
-    /** 决定这一秒发什么；发不出去就把包清空（机器会认为没束流）。 */
     private void grant(IGregTechTileEntity base, MTEMultiBlockBase controller) {
         if (!bound) {
-            clearBeam();
+            closeBeam();
             return;
         }
         final MTEBeamVoidStorage storage = findStorage();
         if (storage == null) {
-            clearBeam();
+            closeBeam();
             return;
         }
         // 每秒补登记一次（绑定那一刻存储器区块没加载时也能补上）
-        storage.registerHatch(false, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
-        if (particleId < 0) {
-            clearBeam();
+        storage.registerHatch(false, base);
+        if (getParticleId() < 0) {
+            closeBeam();
             return;
         }
         // 启动条件：随机器 / 随红石，二者满足其一就发（她 2026-11-14 定的"或"关系）
         final boolean redstoneGate = followRedstone && hasRedstone(base);
         if (!redstoneGate && !isMachineGateMet(controller)) {
-            clearBeam();
+            closeBeam();
             return;
         }
 
-        final long stock = storage.getCount(particleId);
-        long toSend = Math.min(ratePerSecond, stock);
+        long toSend = ratePerSecond;
         if (toSend <= 0L) {
-            clearBeam();
+            closeBeam();
             return;
         }
         if (toSend > Integer.MAX_VALUE) toSend = Integer.MAX_VALUE;
@@ -229,30 +199,35 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
             final long headroom = BEAM_CRAFTER_MAX_BUFFER - beamCrafterBuffer((MTEBeamCrafter) controller, particleId);
             if (headroom < toSend) toSend = headroom;
             if (toSend <= 0L) {
-                clearBeam();
+                closeBeam();
                 return;
             }
         }
 
+        offer = storage.reserve(particleId, toSend, this);
+        if (offer == null) {
+            closeBeam();
+            return;
+        }
+        offeredTo = controller;
+        initialProgress = controller == null ? 0 : controller.getProgresstime();
         final BeamInformation info = new BeamInformation(
             (float) (energyEv / 1000.0D),
-            (int) toSend,
+            (int) offer.amount,
             particleId,
             OUTPUT_FOCUS);
         final boolean changed = lastSent == null || !lastSent.isEqual(info);
         this.dataPacket = new BeamLinePacket(info);
-        pendingDeduct = toSend;
-        pendingParticleId = particleId;
         lastSent = info;
         if (changed) notifyWatchers();
     }
 
-    private void clearBeam() {
+    void closeBeam() {
+        endOffer();
         if (this.dataPacket != null) {
             this.dataPacket = null;
             notifyWatchers();
         }
-        pendingDeduct = 0L;
         lastSent = null;
     }
 
@@ -324,7 +299,9 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     @Override
     public void setContents(BeamLinePacket in) {
         if (in == null) {
+            if (offer != null && dataPacket != null) offer.charge();
             this.dataPacket = null;
+            lastSent = null;
         }
     }
 
@@ -381,6 +358,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
 
     /** 新协议：绑 UUID —— 存储器搬走也能自动找回来。 */
     private void setLinkUuid(UUID id) {
+        if (bound) clearLink();
         storageId = id;
         coordFallback = false;
         linkDim = 0;
@@ -392,7 +370,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(false, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(false, base);
             }
             base.markDirty();
         }
@@ -400,6 +378,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
 
     /** 旧协议：绑坐标（升级兼容；找到一次就自动迁移成 UUID）。 */
     private void setLink(int dim, int x, int y, int z) {
+        if (bound) clearLink();
         linkDim = dim;
         linkX = x;
         linkY = y;
@@ -410,7 +389,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(false, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(false, base);
             }
             base.markDirty();
         }
@@ -443,14 +422,20 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.unregisterHatch(false, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.unregisterHatch(false, base);
             }
             base.markDirty();
         }
         bound = false;
         storageId = null;
         coordFallback = false;
-        clearBeam();
+        closeBeam();
+    }
+
+    @Override
+    public void onUnload() {
+        closeBeam();
+        super.onUnload();
     }
 
     @Override
@@ -495,7 +480,8 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     }
 
     public int getParticleId() {
-        return particleId;
+        // 旧版不显示、不发射新版粒子，重新选粒子前仍将原设定写回 NBT。
+        return particleId < MTEBeamVoidStorage.PARTICLE_COUNT ? particleId : -1;
     }
 
     public void setParticleId(int value) {
@@ -569,6 +555,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         final MTEBeamVoidStorage storage = findStorage();
         if (storage == null) return "存储器未加载 / 已被拆";
         if (particleId < 0) return "未选粒子";
+        if (getParticleId() < 0) return "当前版本不支持已选粒子";
         final MTEMultiBlockBase controller = findController();
         final boolean redstone = followRedstone && hasRedstone(base);
         final boolean machine = isMachineGateMet(controller);
@@ -594,6 +581,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     @Override
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
+        aNBT.removeTag("eDATA"); // Each live packet needs a reservation at its issuing storage.
         if (bound) {
             final NBTTagCompound link = new NBTTagCompound();
             if (storageId != null) link.setString("uuid", storageId.toString());
@@ -616,7 +604,10 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
 
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
+        endOffer();
         super.loadNBTData(aNBT);
+        dataPacket = null;
+        lastSent = null;
         bound = false;
         storageId = null;
         coordFallback = false;
@@ -642,7 +633,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
         if (aNBT.hasKey(NBT_SETTINGS)) {
             final NBTTagCompound settings = aNBT.getCompoundTag(NBT_SETTINGS);
             particleId = settings.getInteger("particle");
-            if (particleId < 0 || particleId >= MTEBeamVoidStorage.PARTICLE_COUNT) particleId = -1;
+            if (particleId < 0 || particleId >= MTEBeamVoidStorage.SAVED_PARTICLE_COUNT) particleId = -1;
             ratePerSecond = Math.max(0L, Math.min(Integer.MAX_VALUE, settings.getLong("rate")));
             energyEv = Math.max(0.0D, Math.min(1.0E18D, settings.getDouble("energyEv")));
             followMachine = !settings.hasKey("follow") || settings.getBoolean("follow");
@@ -687,10 +678,7 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
     public String[] getDescription() {
         return new String[] {
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.0"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.1"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.4") };
+            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.output.1") };
     }
 
     @Override

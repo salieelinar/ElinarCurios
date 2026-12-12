@@ -14,7 +14,7 @@ import elinarcurios.util.BagUtils;
  * Server-side handling of the floating backpack overlay.
  *
  * <p>
- * Stateless by design: the overlay never holds an open container window, so every request builds a
+ * The overlay shares an already open view of the same bag. Otherwise each request builds a
  * throw-away {@link ContainerInfiniteBackpack} around the authoritative worn bag stack, replays the requested operation
  * on it, and answers with the changed slots. The
  * temporary container is dropped immediately, so there is nothing to leak when the client closes
@@ -30,6 +30,14 @@ public final class BagOverlayServer {
 
     private BagOverlayServer() {}
 
+    private static ContainerInfiniteBackpack containerFor(EntityPlayerMP player, ItemStack bag) {
+        if (player.openContainer instanceof ContainerInfiniteBackpack) {
+            ContainerInfiniteBackpack open = (ContainerInfiniteBackpack) player.openContainer;
+            if (open.getBagStack() == bag) return open;
+        }
+        return new ContainerInfiniteBackpack(bag, player.inventory);
+    }
+
     /** Answers a request (or a failed click) with the full current page. */
     public static void sendFull(final EntityPlayerMP player, final int from, final short txId) {
         final ItemStack bag = locate(player, from);
@@ -37,7 +45,7 @@ public final class BagOverlayServer {
             sendInvalid(player, txId);
             return;
         }
-        final ContainerInfiniteBackpack container = new ContainerInfiniteBackpack(bag, player.inventory);
+        final ContainerInfiniteBackpack container = containerFor(player, bag);
         final ItemStack[] contents = container.inventory.contents;
         final ArrayList<Integer> slotList = new ArrayList<>();
         final ArrayList<ItemStack> stackList = new ArrayList<>();
@@ -71,7 +79,7 @@ public final class BagOverlayServer {
             return;
         }
 
-        final ContainerInfiniteBackpack container = new ContainerInfiniteBackpack(bag, player.inventory);
+        final ContainerInfiniteBackpack container = containerFor(player, bag);
         final ItemStack[] before = snapshot(container.inventory.contents);
         container.slotClick(slot, button, modifier, player);
         final ItemStack[] after = container.inventory.contents;
@@ -102,7 +110,7 @@ public final class BagOverlayServer {
             return;
         }
         if (page < 0 || page >= ItemInfiniteBackpack.PAGE_COUNT) return;
-        final ContainerInfiniteBackpack container = new ContainerInfiniteBackpack(bag, player.inventory);
+        final ContainerInfiniteBackpack container = containerFor(player, bag);
         container.switchPage(page);
         sendFull(player, from, (short) -1);
     }

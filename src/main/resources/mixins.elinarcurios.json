@@ -5,6 +5,16 @@
   "refmap": "mixins.elinarcurios.refmap.json",
   "compatibilityLevel": "JAVA_8",
   "target": "@env(DEFAULT)",
+  "plugin": "elinarcurios.core.ElinarMixinPlugin",
+  "client": [
+    "MixinMinecraftHoneycombEscape",
+    "MixinLatexSuitPlayerSkin",
+    "MixinGuiScreen",
+    "MixinTooltipSignatureFont",
+    "MixinTileEntityRendererDispatcherGoggles",
+    "MixinRenderEventHandlerGoggles",
+    "MixinGSClientEventHandler"
+  ],
   "mixins": [
     "MixinEntityAITarget",
     "MixinWorldClosestVulnerablePlayer",
@@ -12,24 +22,16 @@
     "MixinPlayerInventoryToss",
     "MixinEntityItemMerge",
     "MixinForgeItemReplacement",
-    "MixinGuiScreen",
-
-    "MixinRenderEventHandlerGoggles",
-
     "MixinWailaNodeAspects",
-    "MixinTileEntityRendererDispatcherGoggles",
     "MixinMTEChemicalPlant",
     "MixinMTEPurificationUnitDegasser",
     "MixinMTEPurificationUnitBaryonicPerfection",
     "MixinHazardProtection",
     "MixinWandManager",
     "MixinThaumcraftApiHelper",
-
-
     "MixinGeneticsUtil",
     "MixinArmorApiaristHelper",
     "MixinGSEventHandler",
-    "MixinGSClientEventHandler",
     "MixinDraconicArmorHandler",
     "MixinDraconicEventHandler"
   ]

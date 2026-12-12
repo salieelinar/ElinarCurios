@@ -98,7 +98,7 @@ public final class BeamVoidOutputGui {
             .child(
                 new Grid()
                     .gridOfWidthElements(
-                        10,
+                        (Particle.VALUES.length + 1) / 2,
                         Arrays.asList(Particle.VALUES),
                         ($x, $y, index, particle) -> particleButton(particle, particleId))
                     .coverChildren())

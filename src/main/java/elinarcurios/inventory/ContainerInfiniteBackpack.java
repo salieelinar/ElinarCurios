@@ -2,10 +2,12 @@ package elinarcurios.inventory;
 
 import javax.annotation.Nonnull;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 
 import elinarcurios.item.ItemInfiniteBackpack;
+import elinarcurios.util.BagUtils;
 
 /**
  * Container for the Infinite Backpack: 243 storage slots + player inventory.
@@ -14,11 +16,32 @@ import elinarcurios.item.ItemInfiniteBackpack;
 public final class ContainerInfiniteBackpack extends ContainerMultiPage {
 
     public final InventoryInfiniteBackpack inventory;
+    private final boolean held;
 
     public ContainerInfiniteBackpack(@Nonnull final ItemStack bagStack, final InventoryPlayer inventoryPlayer) {
-        super(inventoryPlayer, new InventoryInfiniteBackpack(bagStack, ItemInfiniteBackpack.getCurrentPage(bagStack)));
+        super(
+            inventoryPlayer,
+            new InventoryInfiniteBackpack(bagStack, ItemInfiniteBackpack.getCurrentPage(bagStack)),
+            inventoryPlayer.getCurrentItem() == bagStack ? bagStack : null);
+        held = inventoryPlayer.getCurrentItem() == bagStack;
         this.inventory = (InventoryInfiniteBackpack) storageInventory;
         inventory.openInventory();
+    }
+
+    @Override
+    public boolean canInteractWith(EntityPlayer player) {
+        return player == inventoryPlayer.player
+            && (held ? stillHolding(player, getBagStack()) : BagUtils.getWornInfiniteBackpack(player) == getBagStack());
+    }
+
+    @Override
+    public void syncData(ItemStack stack, int slot, int count) {
+        if (slot >= 0 && slot < STORAGE_SLOT_COUNT) {
+            if (stack != null) stack.stackSize = count;
+            inventory.contents[slot] = count > 0 ? stack : null;
+        } else {
+            super.syncData(stack, slot, count);
+        }
     }
 
     public ItemStack getBagStack() {

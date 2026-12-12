@@ -23,6 +23,7 @@ import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.util.GTUtility;
+import gregtech.common.tileentities.machines.multi.beamcrafting.MTEBeamMultiBase;
 import gregtech.common.tileentities.machines.multi.beamcrafting.MTEHatchAdvancedOutputBeamline;
 import gtnhlanth.common.beamline.BeamInformation;
 import gtnhlanth.common.beamline.BeamLinePacket;
@@ -40,11 +41,12 @@ import gtnhlanth.common.beamline.Particle;
  * <p>
  * <b>怎么收</b>：机器每轮把 {@code BeamInformation} 写进本仓的 {@code dataPacket}（每秒一轮）。
  * 绑定存储器后，本仓每 tick 检查一次：有包就<b>立刻入库并清空自己</b>（这样同一秒内不同机器/不同轮次
- * 的包不会互相覆盖），不做任何粒子过滤（19 种全收，她 2026-11-14 拍板）。
+ * 的包不会互相覆盖），接收当前 GT 版本的全部粒子。
  *
  * <p>
  * <b>未绑定时</b>退化成一个原版过滤型出束仓（照常沿正面射线把束流推给下游管道），不会把料吞掉。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
     implements IBeamVoidHatch, IBeamVoidCollector {
 
@@ -97,7 +99,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
     }
 
     // ------------------------------------------------------------------
-    // 固定 19 种全收（不随 LHC 的力模块过滤）
+    // 不随 LHC 的力模块过滤，结构重检和读取旧存档后也保持全收。
     // ------------------------------------------------------------------
 
     private void fillAllAccepted() {
@@ -107,10 +109,13 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
     }
 
     /**
-     * LHC 结构检查时会给过滤型出束仓塞"这个力模块允许的粒子集"。本仓固定全收，所以直接无视 ——
-     * 注意这里不能改成"部分允许"，否则 LHC 的掷粒子权重会跟着变。
+     * GTNH 2.9.2 在结构检查时传入力模块，2.9.0 只传粒子列表。各自的父类只声明其中一个签名，
+     * 因此两个入口都不标注 {@code @Override}。保留全部键，以免改变 LHC 的粒子抽取权重。
      */
-    @Override
+    public void setInitialParticleList(List<Particle> initialParticleList, MTEBeamMultiBase.FundamentalForce force) {
+        fillAllAccepted();
+    }
+
     public void setInitialParticleList(List<Particle> initialParticleList) {
         fillAllAccepted();
     }
@@ -135,12 +140,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (aTick % 100L == 0L) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(
-                    true,
-                    BeamVoidLink.pack(
-                        aBaseMetaTileEntity.getXCoord(),
-                        aBaseMetaTileEntity.getYCoord(),
-                        aBaseMetaTileEntity.getZCoord()));
+                storage.registerHatch(true, aBaseMetaTileEntity);
             }
         }
 
@@ -153,12 +153,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
                 final MTEBeamVoidStorage storage = findStorage();
                 if (storage != null) {
                     final long added = storage.addParticles(info.getParticleId(), info.getRate());
-                    storage.registerHatch(
-                        true,
-                        BeamVoidLink.pack(
-                            aBaseMetaTileEntity.getXCoord(),
-                            aBaseMetaTileEntity.getYCoord(),
-                            aBaseMetaTileEntity.getZCoord()));
+                    storage.registerHatch(true, aBaseMetaTileEntity);
                     lastParticleId = info.getParticleId();
                     lastRate = info.getRate();
                     lastEnergy = info.getEnergy();
@@ -256,7 +251,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(true, base);
             }
             base.markDirty();
         }
@@ -274,7 +269,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(true, base);
             }
             base.markDirty();
         }
@@ -285,7 +280,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.unregisterHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.unregisterHatch(true, base);
             }
             base.markDirty();
         }
@@ -487,10 +482,7 @@ public class MTEHatchBeamVoidInput extends MTEHatchAdvancedOutputBeamline
     public String[] getDescription() {
         return new String[] {
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.0"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.1"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.4") };
+            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.input.1") };
     }
 
     /** 不接普通物品/流体管道。 */

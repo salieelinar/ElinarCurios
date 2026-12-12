@@ -19,6 +19,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import elinarcurios.beam.BeamVoidLink;
 import elinarcurios.gui.BeamVoidInputGui;
 import gregtech.api.interfaces.ITexture;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.util.GTUtility;
@@ -38,8 +39,9 @@ import gtnhlanth.common.hatch.MTEHatchInputBeamline;
  *
  * <p>
  * 收到包后每 tick 检查一次：绑定存储器就<b>立刻入库并清空自己</b>；未绑定则把包留在自己身上只做显示
- * （这样绑定的那一刻还能把这包收进去）。19 种粒子全收、不过滤。
+ * （这样绑定的那一刻还能把这包收进去）。接收当前 GT 版本的全部粒子。
  */
+@IMetaTileEntity.SkipGenerateDescription
 public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IBeamVoidCollector, IBeamVoidHatch {
 
     private static final String NBT_LINK = "elinarBeamVoidLink";
@@ -97,12 +99,7 @@ public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IB
         if (aTick % 100L == 0L) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(
-                    true,
-                    BeamVoidLink.pack(
-                        aBaseMetaTileEntity.getXCoord(),
-                        aBaseMetaTileEntity.getYCoord(),
-                        aBaseMetaTileEntity.getZCoord()));
+                storage.registerHatch(true, aBaseMetaTileEntity);
             }
         }
 
@@ -115,12 +112,7 @@ public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IB
                 final MTEBeamVoidStorage storage = findStorage();
                 if (storage != null) {
                     final long added = storage.addParticles(info.getParticleId(), info.getRate());
-                    storage.registerHatch(
-                        true,
-                        BeamVoidLink.pack(
-                            aBaseMetaTileEntity.getXCoord(),
-                            aBaseMetaTileEntity.getYCoord(),
-                            aBaseMetaTileEntity.getZCoord()));
+                    storage.registerHatch(true, aBaseMetaTileEntity);
                     lastParticleId = info.getParticleId();
                     lastRate = info.getRate();
                     lastEnergy = info.getEnergy();
@@ -191,7 +183,7 @@ public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IB
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(true, base);
             }
             base.markDirty();
         }
@@ -208,7 +200,7 @@ public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IB
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.registerHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.registerHatch(true, base);
             }
             base.markDirty();
         }
@@ -219,7 +211,7 @@ public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IB
         if (base != null) {
             final MTEBeamVoidStorage storage = findStorage();
             if (storage != null) {
-                storage.unregisterHatch(true, BeamVoidLink.pack(base.getXCoord(), base.getYCoord(), base.getZCoord()));
+                storage.unregisterHatch(true, base);
             }
             base.markDirty();
         }
@@ -441,9 +433,7 @@ public class MTEBeamVoidInputChamber extends MTEHatchInputBeamline implements IB
         return new String[] {
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.0"),
             EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.1"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.2"),
-            EnumChatFormatting.GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.3"),
-            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.4") };
+            EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal("elinarcurios.beamvoid.desc.chamber.2") };
     }
 
     @Override

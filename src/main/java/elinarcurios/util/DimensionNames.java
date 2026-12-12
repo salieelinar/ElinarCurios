@@ -26,6 +26,7 @@ public final class DimensionNames {
     private static final Map<Integer, String> NAMES = new HashMap<>();
 
     static {
+        NAMES.put(180, "私人维度");
         // 原版 / 常驻
         NAMES.put(-1, "下界");
         NAMES.put(0, "主世界");

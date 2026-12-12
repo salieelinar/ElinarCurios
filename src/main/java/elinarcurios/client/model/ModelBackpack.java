@@ -37,6 +37,31 @@ public final class ModelBackpack {
     private int shellList;
     private int bareHarnessList;
     private int armorHarnessList;
+    private WearableMesh fittedShell;
+    private WearableMesh fittedGlass;
+    private boolean triedFittedModel;
+
+    public void resetFittedModel() {
+        triedFittedModel = false;
+        fittedShell = null;
+        fittedGlass = null;
+    }
+
+    private boolean hasFittedModel() {
+        if (!triedFittedModel) {
+            triedFittedModel = true;
+            try {
+                fittedShell = WearableMesh
+                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/shell.mesh.gz"));
+                fittedGlass = WearableMesh
+                    .load(new ResourceLocation(Reference.MOD_ID, "models/fitted_backpack/window.mesh.gz"));
+            } catch (IllegalStateException missingResource) {
+                fittedShell = null;
+                fittedGlass = null;
+            }
+        }
+        return fittedShell != null;
+    }
 
     private int compilePart(final String group) {
         final int list = GLAllocation.generateDisplayLists(1);
@@ -67,6 +92,10 @@ public final class ModelBackpack {
     }
 
     public void renderWorn(final ModelRenderer torso, final float scale, final long worldTicks, final boolean armored) {
+        renderWorn(torso, scale, worldTicks, armored, false);
+    }
+
+    public void renderWorn(ModelRenderer torso, float scale, long worldTicks, boolean armored, boolean fitted) {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(torso.rotationPointX * scale, torso.rotationPointY * scale, torso.rotationPointZ * scale);
@@ -75,14 +104,20 @@ public final class ModelBackpack {
             GL11.glRotatef((float) Math.toDegrees(torso.rotateAngleX), 1.0F, 0.0F, 0.0F);
 
             Minecraft.getMinecraft().renderEngine.bindTexture(SHELL);
-            renderShell(scale, armored);
-            renderWindow(scale, worldTicks);
+            if (fitted && hasFittedModel()) {
+                GL11.glScalef(scale, scale, scale);
+                fittedShell.draw(false);
+                renderWindow(1, worldTicks, fittedGlass);
+            } else {
+                renderShell(scale, armored);
+                renderWindow(scale, worldTicks, null);
+            }
         } finally {
             GL11.glPopMatrix();
         }
     }
 
-    private static void renderWindow(final float scale, final long worldTicks) {
+    private static void renderWindow(final float scale, final long worldTicks, final WearableMesh fittedWindow) {
         final int frame = (int) Math.floorMod(worldTicks / FRAME_TIME, (long) ATLAS_COLUMNS * ATLAS_COLUMNS);
         final int u = frame % ATLAS_COLUMNS * FRAME_SIZE;
         final int v = frame / ATLAS_COLUMNS * FRAME_SIZE;
@@ -94,7 +129,22 @@ public final class ModelBackpack {
                 OpenGlHelper.lightmapTexUnit,
                 Math.max(previousTorchLight, 176.0F),
                 Math.max(previousSkyLight, 176.0F));
-            drawGlass(scale, u, v);
+            if (fittedWindow == null) {
+                drawGlass(scale, u, v);
+            } else {
+                // UVs on the raised window already address frame zero of the original atlas.
+                GL11.glMatrixMode(GL11.GL_TEXTURE);
+                GL11.glPushMatrix();
+                try {
+                    GL11.glTranslatef((float) u / ATLAS_SIZE, (float) v / ATLAS_SIZE, 0);
+                    GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                    fittedWindow.draw(false);
+                } finally {
+                    GL11.glMatrixMode(GL11.GL_TEXTURE);
+                    GL11.glPopMatrix();
+                    GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                }
+            }
         } finally {
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, previousTorchLight, previousSkyLight);
         }
