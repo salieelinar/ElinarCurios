@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -76,7 +78,6 @@ final class MinerRenderer {
             if (detail != null) {
                 int accent = detail.isFluid() ? ICE : GOLD;
                 rect(481, 1054, 4, 79, accent, 255);
-                if (detail.isFluid()) rect(504, 1061, 66, 66, STEEL, 215);
                 num(
                     detail.rate > 0 && detail.rate < 1 ? "<1" : b.numbers.number(Math.round(detail.rate)),
                     795,
@@ -132,7 +133,6 @@ final class MinerRenderer {
             boolean hit = pool.entries.get(pool.row * 9 + k) == detail;
             if (hit) rect(x, y, 65, 65, accent, 255);
             rect(x + 2, y + 2, 61, 61, hit ? side == 0 ? 0x564128 : 0x154259 : 0x192F45, 255);
-            if (side == 1) rect(x + 9, y + 1, 46, 46, hit ? ICE : STEEL, 205);
         }
         if (rows(n) == 0) return;
         int x = LEFT[side] + 602;
@@ -218,52 +218,34 @@ final class MinerRenderer {
 
     private void icon(Entry e, int x, int y, int size) {
         GL11.glColor4f(1, 1, 1, 1);
-        GL11.glPushMatrix();
-        try {
-            GL11.glTranslatef(x, y, 0);
-            float scale = size / 16f;
-            GL11.glScalef(scale, scale, scale);
-            if (e.isFluid()) {
-                // Match a ModularUI tank: stack-aware tint, animated still texture and missing-icon fallback.
-                GL11.glDisable(GL11.GL_LIGHTING);
-                GL11.glDisable(GL11.GL_DEPTH_TEST);
-                GuiDraw.drawFluidTexture(new FluidStack(e.fluid, 1000), 0, 0, 16, 16, 0);
-                oilMark(e.fluid.getName());
-            } else if (e.icon != null) {
-                // Sets up lighting, depth and GL_RESCALE_NORMAL for each stack, including after fluid draws.
+        if (!e.isFluid()) {
+            if (e.icon == null) return;
+            GL11.glPushMatrix();
+            try {
+                GL11.glTranslatef(x, y, 0);
+                float scale = size / 16f;
+                GL11.glScalef(scale, scale, scale);
+                // Set up lighting and rescale normals for each stack, including after fluid draws.
                 GuiDraw.drawItem(e.icon, 0, 0, 16, 16, 0);
+            } finally {
+                GL11.glPopMatrix();
             }
-        } finally {
-            GL11.glPopMatrix();
+            return;
         }
-    }
-
-    // GT's three oil sprites are solid black. Leave their texture and tint intact and label the grade.
-    private void oilMark(String name) {
-        String mark;
-        int color;
-        switch (name) {
-            case "liquid_heavy_oil":
-                mark = "重";
-                color = 0xC6ACFF;
-                break;
-            case "liquid_light_oil":
-                mark = "轻";
-                color = GOLD;
-                break;
-            case "liquid_medium_oil":
-                mark = "中";
-                color = GREEN;
-                break;
-            case "oil":
-                mark = "油";
-                color = ICE;
-                break;
-            default:
-                return;
-        }
-        FontRenderer font = mc.fontRenderer;
-        font.drawStringWithShadow(mark, (16 - font.getStringWidth(mark)) / 2, 4, color);
+        IIcon icon = e.fluid.getIcon();
+        if (icon == null) icon = e.fluid.getStillIcon();
+        if (icon == null) return;
+        GL11.glDisable(GL11.GL_LIGHTING);
+        mc.getTextureManager()
+            .bindTexture(TextureMap.locationBlocksTexture);
+        t.startDrawingQuads();
+        t.setColorOpaque_I(e.fluid.getColor());
+        t.addVertexWithUV(x, y + size, 1, icon.getMinU(), icon.getMaxV());
+        t.addVertexWithUV(x + size, y + size, 1, icon.getMaxU(), icon.getMaxV());
+        t.addVertexWithUV(x + size, y, 1, icon.getMaxU(), icon.getMinV());
+        t.addVertexWithUV(x, y, 1, icon.getMinU(), icon.getMinV());
+        t.draw();
+        GL11.glEnable(GL11.GL_LIGHTING);
     }
 
     private void text(String value, int x, int y, int size, int limit, int color) {
