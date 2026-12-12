@@ -2,24 +2,27 @@ package elinarcurios.client;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-/** Screen offsets use GUI units, with the crosshair at (0,0). */
+/** Persistent axial grid. Positions are in tile radii until the final projection into GUI units. */
 final class HoneycombLayout {
 
     static final int PAGE_SIZE = 91;
     private static final double SQRT3 = Math.sqrt(3);
     private static final int[][] DIRECTIONS = { { 1, 0 }, { 1, -1 }, { 0, -1 }, { -1, 0 }, { -1, 1 }, { 0, 1 } };
-    private static final List<Cell> GRID = new ArrayList<>();
+    private static final List<Cell> OFFSETS = new ArrayList<>();
     private static final double[] CORNER_X = new double[6], CORNER_Y = new double[6];
 
     static {
-        GRID.add(new Cell(0, 0, 0));
-        for (int ring = 1; ring <= 12; ring++) {
+        OFFSETS.add(new Cell(0, 0));
+        // Six rings contain 127 candidates, even if the closest 90 are occupied.
+        for (int ring = 1; ring <= 6; ring++) {
             int q = -ring, r = ring;
             for (int[] dir : DIRECTIONS) {
                 for (int step = 0; step < ring; step++) {
-                    GRID.add(new Cell(q, r, ring));
+                    OFFSETS.add(new Cell(q, r));
                     q += dir[0];
                     r += dir[1];
                 }
@@ -35,22 +38,23 @@ final class HoneycombLayout {
     static final class Cell {
 
         final double x, y;
-        final int ring;
+        final int q, r;
 
-        Cell(int q, int r, int ring) {
+        Cell(int q, int r) {
+            this.q = q;
+            this.r = r;
             x = SQRT3 * (q + r * .5);
             y = 1.5 * r;
-            this.ring = ring;
         }
     }
 
     static final class Point {
 
         final int id;
-        double x, y, distance2, assignedX, assignedY;
+        double x, y, distance2;
         double markerX, markerY;
         boolean visible, inFront;
-        int previous = -1;
+        Slot slot;
 
         Point(int id) {
             this.id = id;
@@ -62,46 +66,49 @@ final class HoneycombLayout {
         final Point point;
         final Cell cell;
         final double[] vx = new double[6], vy = new double[6];
-        double x, y, size, fromX, fromY;
-        private double fromSize;
-        private double[] fromVx, fromVy;
+        double x, y, size;
+        private double lastX, lastY;
+        private static final long ENTER = 115_000_000L, EXIT = 90_000_000L;
+        private boolean exiting;
         private long started;
         int labelWidth = -1, nameWidth, fourGlyphWidth;
         String label;
 
-        Slot(Point point, int index) {
+        Slot(Point point, Cell cell, long now) {
             this.point = point;
-            this.cell = GRID.get(index);
-            fromX = point.x;
-            fromY = point.y;
-            point.previous = index;
-        }
-
-        void beginMove(Slot old, long now) {
+            this.cell = cell;
+            lastX = point.x;
+            lastY = point.y;
             started = now;
-            if (old == null) return;
-            fromX = old.x;
-            fromY = old.y;
-            fromSize = old.size;
-            fromVx = old.vx.clone();
-            fromVy = old.vy.clone();
         }
 
-        void project(double radius, double shiftX, double shiftY, double sphere, long now, boolean locked) {
-            double t = locked ? 1 : Math.min(1, (now - started) / 140_000_000.0);
-            double remaining = (1 - t) * (1 - t) * (1 - t);
-            double bloom = 1 - remaining;
+        private double progress(long now) {
+            double elapsed = Math.max(0L, now - started);
+            return exiting ? Math.max(0, 1 - elapsed / EXIT) : Math.min(1, elapsed / ENTER);
+        }
+
+        private void setExiting(boolean exit, long now) {
+            if (exiting == exit) return;
+            // Reverse in place when a marker crosses the scan boundary twice in quick succession.
+            double t = progress(now);
+            started = now - Math.round(exit ? (1 - t) * EXIT : t * ENTER);
+            exiting = exit;
+        }
+
+        void project(double radius, double shiftX, double shiftY, double sphere, long now) {
+            double t = progress(now);
+            double extent = radius * t * t * (3 - 2 * t);
             double flatX = cell.x * radius + shiftX, flatY = cell.y * radius + shiftY;
             double k = domeScale(flatX, flatY, sphere);
-            x = fromX * remaining + flatX * k * bloom;
-            y = fromY * remaining + flatY * k * bloom;
+            x = flatX * k;
+            y = flatY * k;
             for (int i = 0; i < 6; i++) {
-                double a = flatX + radius * CORNER_X[i], b = flatY + radius * CORNER_Y[i];
+                double a = flatX + extent * CORNER_X[i], b = flatY + extent * CORNER_Y[i];
                 double factor = domeScale(a, b, sphere);
-                vx[i] = (fromVx == null ? fromX : fromVx[i]) * remaining + a * factor * bloom;
-                vy[i] = (fromVy == null ? fromY : fromVy[i]) * remaining + b * factor * bloom;
+                vx[i] = a * factor;
+                vy[i] = b * factor;
             }
-            size = fromSize * remaining + radius * k * bloom;
+            size = extent * k;
         }
 
         boolean underCrosshair() {
@@ -132,52 +139,163 @@ final class HoneycombLayout {
         return cos / (1 + (620.0 / 920.0) * (1 - cos));
     }
 
-    static void sortForCapture(List<Point> points, int lastCenter, double tolerance) {
-        points.sort(
-            Comparator
-                .<Point>comparingDouble(p -> Math.max(0, Math.hypot(p.x, p.y) - (p.id == lastCenter ? tolerance : 0)))
-                .thenComparingDouble(p -> p.distance2)
-                .thenComparingInt(p -> p.id));
+    final List<Point> ordered = new ArrayList<>();
+    final List<Slot> slots = new ArrayList<>();
+    private final Map<Point, Cell> previous = new HashMap<>();
+    double offsetX, offsetY;
+
+    void clear() {
+        for (Point p : ordered) p.visible = false;
+        for (Slot s : slots) s.point.slot = null;
+        slots.clear();
+        ordered.clear();
+        previous.clear();
+        offsetX = offsetY = 0;
     }
 
-    static List<Slot> assign(List<Point> page, double tolerance) {
-        List<Slot> slots = new ArrayList<>(page.size());
-        if (page.isEmpty()) return slots;
-        Point anchor = page.get(0);
-        slots.add(new Slot(anchor, 0));
-        List<Point> rest = new ArrayList<>(page.subList(1, page.size()));
-        rest.sort(
-            Comparator.<Point>comparingDouble(p -> Math.hypot(p.x - anchor.x, p.y - anchor.y))
-                .thenComparingInt(p -> p.id));
-        double far = Math.max(tolerance * 6, .01);
-        for (Point p : rest) far = Math.max(far, Math.hypot(p.x - anchor.x, p.y - anchor.y));
-        double scale = Math.max(1.8, Math.sqrt(page.size()) * .95) / far;
-        boolean[] used = new boolean[GRID.size()];
-        for (Point p : rest) {
-            double idealX = (p.x - anchor.x) * scale, idealY = (p.y - anchor.y) * scale;
-            int best = -1, bestViolations = Integer.MAX_VALUE;
-            double bestCost = Double.POSITIVE_INFINITY;
-            for (int i = 1; i < GRID.size(); i++) {
-                if (used[i]) continue;
-                Cell c = GRID.get(i);
-                double cost = Math.hypot(c.x - idealX, c.y - idealY) + .35 * c.ring - (i == p.previous ? .45 : 0);
-                if (bestViolations == 0 && cost >= bestCost) continue;
-                int violations = 0;
-                for (Slot other : slots) {
-                    double dx = p.x - other.point.x, dy = p.y - other.point.y;
-                    if (Math.abs(dx) > tolerance && dx * (c.x - other.cell.x) < -1e-7) violations++;
-                    if (Math.abs(dy) > tolerance && dy * (c.y - other.cell.y) < -1e-7) violations++;
-                    if (violations > bestViolations || violations == bestViolations && cost >= bestCost) break;
-                }
-                if (violations < bestViolations || violations == bestViolations && cost < bestCost) {
-                    best = i;
-                    bestCost = cost;
-                    bestViolations = violations;
+    void scan(List<Point> captured, long now) {
+        boolean changed = captured.size() != ordered.size();
+        if (!changed) {
+            for (Point p : captured) {
+                if (!p.visible) {
+                    changed = true;
+                    break;
                 }
             }
-            used[best] = true;
-            slots.add(new Slot(p, best));
         }
-        return slots;
+        if (changed) {
+            for (Point p : ordered) p.visible = false;
+            for (Point p : captured) p.visible = true;
+        }
+
+        // Integrate only the common markers' frame-to-frame displacement. Adding/removing a
+        // marker must never change the origin, even when the very first marker leaves.
+        double dx = 0, dy = 0, tailX = 0, tailY = 0;
+        int count = 0, tailCount = 0;
+        for (int i = slots.size() - 1; i >= 0; i--) {
+            Slot s = slots.get(i);
+            Point p = s.point;
+            if (s.exiting && s.progress(now) == 0) {
+                slots.remove(i);
+                p.slot = null;
+                continue;
+            }
+            if (p.visible && !s.exiting) {
+                dx += p.x - s.lastX;
+                dy += p.y - s.lastY;
+                count++;
+            } else if (p.visible || p.inFront && captured.isEmpty()) {
+                // A quick reversal can bring the last departing tile back before it vanishes.
+                tailX += p.x - s.lastX;
+                tailY += p.y - s.lastY;
+                tailCount++;
+            }
+            s.lastX = p.x;
+            s.lastY = p.y;
+            s.setExiting(!p.visible, now);
+        }
+        if (count > 0) {
+            offsetX += dx / count;
+            offsetY += dy / count;
+        } else if (tailCount > 0) {
+            offsetX += tailX / tailCount;
+            offsetY += tailY / tailCount;
+        }
+        if (!changed) return;
+
+        // Keep page one intact. Only unassigned markers compete for newly vacant places.
+        captured.sort(
+            Comparator.<Point>comparingInt(p -> p.slot == null ? 1 : 0)
+                .thenComparingDouble(p -> p.x * p.x + p.y * p.y)
+                .thenComparingDouble(p -> p.distance2)
+                .thenComparingInt(p -> p.id));
+        ordered.clear();
+        ordered.addAll(captured);
+        int limit = Math.min(PAGE_SIZE, ordered.size());
+        if (slots.isEmpty() && limit > 0) {
+            previous.clear();
+            offsetX = ordered.get(0).x;
+            offsetY = ordered.get(0).y;
+        }
+        for (int i = 0; i < limit; i++) {
+            Point p = ordered.get(i);
+            if (p.slot != null) continue;
+            // On a full page, retire an outgoing tile early instead of hiding a new destination.
+            if (slots.size() == PAGE_SIZE) {
+                for (int j = 0; j < slots.size(); j++) {
+                    if (slots.get(j).exiting) {
+                        slots.remove(j).point.slot = null;
+                        break;
+                    }
+                }
+            }
+            Cell cell = vacant(slots, p.x - offsetX, p.y - offsetY, previous.get(p));
+            previous.put(p, cell);
+            p.slot = new Slot(p, cell, now);
+            slots.add(p.slot);
+        }
+    }
+
+    void lock() {
+        slots.removeIf(s -> {
+            if (!s.exiting) return false;
+            s.point.slot = null;
+            return true;
+        });
+    }
+
+    List<Slot> lockedPage(int page, long now) {
+        if (page == 0) return slots;
+        int start = page * PAGE_SIZE;
+        int end = Math.min(start + PAGE_SIZE, ordered.size());
+        Point center = ordered.get(start);
+        List<Slot> result = new ArrayList<>(end - start);
+        for (int i = start; i < end; i++) {
+            Point p = ordered.get(i);
+            Cell cell = vacant(result, p.x - center.x, p.y - center.y, null);
+            result.add(new Slot(p, cell, now - Slot.ENTER));
+        }
+        return result;
+    }
+
+    // Search around the projected marker, not around a permanently bounded screen centre.
+    private static Cell vacant(List<Slot> used, double x, double y, Cell prior) {
+        if (prior != null && Math.hypot(prior.x - x, prior.y - y) < 1.5 && !occupied(used, prior.q, prior.r))
+            return prior;
+        int r = (int) Math.round(y / 1.5);
+        int q = (int) Math.round(x / SQRT3 - r * .5);
+        double dx = x - SQRT3 * (q + r * .5), dy = y - 1.5 * r;
+        Cell best = null;
+        double distance = Double.POSITIVE_INFINITY;
+        for (Cell c : OFFSETS) {
+            double cost = (dx - c.x) * (dx - c.x) + (dy - c.y) * (dy - c.y);
+            if (cost >= distance || occupied(used, q + c.q, r + c.r)) continue;
+            distance = cost;
+            best = c;
+            if (cost < .75) break;
+        }
+        return new Cell(q + best.q, r + best.r);
+    }
+
+    private static boolean occupied(List<Slot> slots, int q, int r) {
+        for (Slot s : slots) if (s.cell.q == q && s.cell.r == r) return true;
+        return false;
+    }
+
+    static Slot pick(List<Slot> slots, Slot last, double radius, boolean scanning) {
+        Slot closest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (Slot s : slots) {
+            if (s.exiting) continue;
+            if (s.underCrosshair()) return s;
+            if (scanning) {
+                double distance = Math.hypot(s.x, s.y) - (s == last ? radius * .12 : 0);
+                if (distance < best) {
+                    closest = s;
+                    best = distance;
+                }
+            }
+        }
+        return closest;
     }
 }

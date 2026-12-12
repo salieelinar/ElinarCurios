@@ -2,10 +2,7 @@ package elinarcurios.client;
 
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -57,16 +54,15 @@ public final class WaypointHud {
     private int dimension, range, retry, requestToken, travelToken, travelWait;
     private double scanFraction = .176, lockYaw, lockPitch, pitchOverflow, focal;
     private double cx, cy, radius, sense, sphere;
-    private long lastLayout;
-    private boolean idleMarkers;
+    private boolean idleMarkers, keepLockTarget;
     private int guiScale, focusedId = -1;
     private long focusedSince;
-    private boolean dirty = true;
-    private int page, center = -1;
+    private int page;
     private Slot target;
     private final WaypointIcons icons = new WaypointIcons();
-    private final List<Point> points = new ArrayList<>(), captured = new ArrayList<>(), ordered = new ArrayList<>();
-    private List<Slot> slots = Collections.emptyList();
+    private final HoneycombLayout layout = new HoneycombLayout();
+    private final List<Point> points = new ArrayList<>(), captured = new ArrayList<>();
+    private List<Slot> slots = layout.slots;
     private final FloatBuffer model = BufferUtils.createFloatBuffer(16), projection = BufferUtils.createFloatBuffer(16);
     private final double[] clip = new double[16];
     private double originX, originY, originZ;
@@ -81,14 +77,12 @@ public final class WaypointHud {
     private void resetView() {
         phase = Phase.IDLE;
         target = null;
-        slots = Collections.emptyList();
+        layout.clear();
+        slots = layout.slots;
         captured.clear();
-        for (Point p : ordered) p.visible = false;
-        ordered.clear();
-        center = -1;
+        keepLockTarget = false;
         focusedId = -1;
         page = 0;
-        dirty = true;
     }
 
     private void session(Minecraft mc) {
@@ -178,13 +172,14 @@ public final class WaypointHud {
             phase = Phase.SCAN;
         }
         if (release && phase == Phase.SCAN) {
+            layout.lock();
             if (slots.isEmpty()) resetView();
             else {
                 phase = Phase.LOCKED;
                 lockYaw = yaw(mc);
                 lockPitch = pitch(mc);
                 pitchOverflow = 0;
-                target = slots.get(0);
+                keepLockTarget = target != null;
             }
         }
     }
@@ -240,14 +235,14 @@ public final class WaypointHud {
             int delta = Integer.signum(event.dwheel);
             if (phase == Phase.SCAN) {
                 scanFraction = Math.max(.055, Math.min(.36, scanFraction + .015 * delta));
-                dirty = true;
-            } else if (ordered.size() > HoneycombLayout.PAGE_SIZE) {
+            } else if (layout.ordered.size() > HoneycombLayout.PAGE_SIZE) {
                 page = Math.floorMod(page - delta, pageCount());
-                arrange(false, System.nanoTime());
+                slots = layout.lockedPage(page, System.nanoTime());
                 lockYaw = yaw(mc);
                 lockPitch = pitch(mc);
                 pitchOverflow = 0;
                 target = null;
+                keepLockTarget = false;
             }
         }
         if ((event.button != 0 && event.button != 1) || !event.buttonstate) return;
@@ -310,7 +305,7 @@ public final class WaypointHud {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             if (phase != Phase.LOCKED) {
                 beacons(mc);
-                if (phase == Phase.SCAN) scan(now);
+                if (phase == Phase.SCAN) layout.scan(captured, now);
             } else {
                 // Membership and layout stay locked, but the world ends of the tethers follow the camera.
                 for (Slot slot : slots) projectMarker(slot.point, book.nodes.get(slot.point.id));
@@ -347,58 +342,21 @@ public final class WaypointHud {
             }
             projectMarker(p, n);
             if (!p.inFront) continue;
-            p.x = p.markerX;
-            p.y = p.markerY;
-            if (Math.abs(p.x) > cx || Math.abs(p.y) > cy) continue;
-            double captureRadius = p.visible ? sense + Math.max(1, cy * .012) : sense;
-            if (phase == Phase.SCAN && p.x * p.x + p.y * p.y <= captureRadius * captureRadius) captured.add(p);
+            if (Math.abs(p.markerX) > cx || Math.abs(p.markerY) > cy) continue;
+            if (phase == Phase.SCAN) {
+                // Keep tracking the last tile while it shrinks just outside the scan circle.
+                p.x = p.markerX / radius;
+                p.y = p.markerY / radius;
+                double captureRadius = p.visible ? sense + Math.max(1, cy * .012) : sense;
+                if (p.markerX * p.markerX + p.markerY * p.markerY <= captureRadius * captureRadius) captured.add(p);
+            }
             marker(p);
         }
         GL11.glEnd();
     }
 
-    private void scan(long now) {
-        if (!dirty && now - lastLayout < 80_000_000L) return;
-        lastLayout = now;
-        boolean changed = dirty || captured.size() != ordered.size();
-        for (Point p : captured) {
-            if (!p.visible || Math.abs(p.x - p.assignedX) + Math.abs(p.y - p.assignedY) > Math.max(1.5, cy * .017))
-                changed = true;
-        }
-        if (!changed) return;
-        dirty = false;
-        for (Point p : ordered) p.visible = false;
-        ordered.clear();
-        ordered.addAll(captured);
-        HoneycombLayout.sortForCapture(ordered, center, cy * .012);
-        for (Point p : ordered) {
-            p.visible = true;
-            p.assignedX = p.x;
-            p.assignedY = p.y;
-        }
-        arrange(true, now);
-        center = slots.isEmpty() ? -1 : slots.get(0).point.id;
-    }
-
     private int pageCount() {
-        return (ordered.size() + HoneycombLayout.PAGE_SIZE - 1) / HoneycombLayout.PAGE_SIZE;
-    }
-
-    private void arrange(boolean animate, long now) {
-        int first = page * HoneycombLayout.PAGE_SIZE;
-        int end = Math.min(first + HoneycombLayout.PAGE_SIZE, ordered.size());
-        List<Slot> next = HoneycombLayout.assign(ordered.subList(first, end), Math.max(1, cy * .011));
-        if (animate) {
-            Map<Integer, Slot> previous = new HashMap<>();
-            for (Slot s : slots) previous.put(s.point.id, s);
-            for (int i = 0; i < next.size(); i++) {
-                Slot s = next.get(i);
-                Slot old = previous.get(s.point.id);
-                if (old != null && old.cell == s.cell) next.set(i, old);
-                else s.beginMove(old, now);
-            }
-        }
-        slots = next;
+        return (layout.ordered.size() + HoneycombLayout.PAGE_SIZE - 1) / HoneycombLayout.PAGE_SIZE;
     }
 
     private void circle() {
@@ -415,11 +373,14 @@ public final class WaypointHud {
         boolean locked = phase == Phase.LOCKED;
         double dx = locked ? -Math.toRadians(MathHelper.wrapAngleTo180_double(yaw(mc) - lockYaw)) * focal : 0;
         double dy = locked ? -Math.toRadians(pitch(mc) - lockPitch + pitchOverflow) * focal : 0;
-        target = !locked && !slots.isEmpty() ? slots.get(0) : null;
-        for (Slot s : slots) {
-            s.project(radius, dx, dy, sphere, now, locked);
-            if (locked && s.underCrosshair()) target = s;
+        // The first locked frame keeps both the drawn grid and its highlighted destination.
+        if (keepLockTarget && dx * dx + dy * dy > .25) keepLockTarget = false;
+        if (page == 0) {
+            dx += layout.offsetX * radius;
+            dy += layout.offsetY * radius;
         }
+        for (Slot s : slots) s.project(radius, dx, dy, sphere, now);
+        if (!keepLockTarget) target = HoneycombLayout.pick(slots, target, radius, !locked);
         int focus = target == null ? -1 : target.point.id;
         if (focus != focusedId) {
             focusedId = focus;
@@ -501,7 +462,6 @@ public final class WaypointHud {
 
     private void drawContents(Minecraft mc, Slot s, long now) {
         if (s.size < 5) return;
-        int x = (int) Math.round(s.x), y = (int) Math.round(s.y);
         Node n = book.nodes.get(s.point.id);
         // Keep icons inside narrow edge cells. The crosshair shows the full name and distance.
         double width = Math.min(s.vx[0] - s.vx[4], s.vx[1] - s.vx[3]);
@@ -512,7 +472,15 @@ public final class WaypointHud {
         boolean caption = s.size >= 8 && height >= 16 && room >= 14;
         int icon = (int) Math.min(Math.min(s.size * .84, height * .68), width * .72);
         if (caption) icon = Math.min(icon, (int) (height * .46));
-        if (icon >= 3) icons.entryIcon(n.icon, n.itemIcon, x, caption ? (int) top - icon / 2 - 1 : y, icon);
+        if (icon >= 3) {
+            GL11.glPushMatrix();
+            try {
+                GL11.glTranslated(s.x, s.y, 0);
+                icons.entryIcon(n.icon, n.itemIcon, 0, caption ? -icon / 2 - 1 : 0, icon);
+            } finally {
+                GL11.glPopMatrix();
+            }
+        }
         if (caption) drawName(mc.fontRenderer, s, n.name, room, top, band, now);
     }
 
