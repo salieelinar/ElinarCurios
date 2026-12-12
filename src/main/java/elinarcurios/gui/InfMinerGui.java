@@ -87,7 +87,7 @@ public final class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMini
             row = Math.max(0, Math.min(rows(entries.size()), row + offset));
         }
 
-        void refresh(MinerTerminal data, boolean fluid, boolean stock, MinerDisplay numbers) {
+        void refresh(MinerTerminal data, boolean fluid, boolean stock, MinerDisplay numbers, Period period) {
             entries.clear();
             labels.clear();
             BigInteger sum = BigInteger.ZERO;
@@ -99,11 +99,11 @@ public final class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMini
                     labels.add(compact(e.amount));
                     sum = sum.add(BigInteger.valueOf(e.amount));
                 } else {
-                    labels.add(e.rate < 1 && e.rate > 0 ? "<1" : compact(Math.round(e.rate)));
+                    labels.add(numbers.estimate(e.rate, period, true));
                     rate += e.rate;
                 }
             }
-            total = stock ? numbers.number(sum) : numbers.number(Math.round(rate));
+            total = stock ? numbers.number(sum) : numbers.estimate(rate, period, false);
             scroll(0);
         }
     }
@@ -114,6 +114,7 @@ public final class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMini
         final MinerDisplay numbers = new MinerDisplay();
         final Pool[][] pages = { { new Pool(), new Pool() }, { new Pool(), new Pool() } };
         final Entry[] selected = new Entry[2];
+        Period period = Period.SECOND;
         int page, edit, revision = -1, dragging = -1, dragOffset;
         boolean bag;
         String input = "";
@@ -127,13 +128,19 @@ public final class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMini
         void refresh() {
             if (data.revision == revision) return;
             revision = data.revision;
-            for (int p = 0; p < 2; p++) {
-                Pool[] pools = pages[p];
-                for (int i = 0; i < 2; i++) pools[i].refresh(data, i == 1, p == 1, numbers);
-                if (selected[p] != null && (p == 0 || selected[p].amount > 0)) continue;
-                Pool first = pools[0].entries.isEmpty() ? pools[1] : pools[0];
-                selected[p] = first.entries.isEmpty() ? null : first.entries.get(0);
-            }
+            for (int p = 0; p < pages.length; p++) refreshPage(p);
+        }
+
+        private void refreshPage(int p) {
+            Pool[] pools = pages[p];
+            for (int i = 0; i < pools.length; i++) pools[i].refresh(data, i == 1, p == 1, numbers, period);
+            if (selected[p] != null && (p == 0 || selected[p].amount > 0)) return;
+            Pool first = pools[0].entries.isEmpty() ? pools[1] : pools[0];
+            selected[p] = first.entries.isEmpty() ? null : first.entries.get(0);
+        }
+
+        Period displayPeriod() {
+            return page == 0 ? period : Period.SECOND;
         }
 
         boolean overBag(int x, int y) {
@@ -210,6 +217,9 @@ public final class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMini
                 page = (x - 488) / 250;
             } else if (x >= 1375 && x < 1503 && y >= 255 && y < 307) {
                 bag = !bag;
+            } else if (button == 0 && overEstimate(page, x, y)) {
+                period = period.next();
+                refreshPage(page);
             } else if (x >= 64 && x < 438 && y >= 735 && y < 831 && (x - 64) % 128 < 118) {
                 data.request(MinerTerminal.MODE, 1 + (x - 64) / 128, 0);
             } else if (x >= 65 && x < 436 && ((y >= 378 && y < 444) || (y >= 505 && y < 571))) {

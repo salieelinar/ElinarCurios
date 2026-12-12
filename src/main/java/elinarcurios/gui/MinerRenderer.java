@@ -78,14 +78,7 @@ final class MinerRenderer {
             if (detail != null) {
                 int accent = detail.isFluid() ? ICE : GOLD;
                 rect(481, 1054, 4, 79, accent, 255);
-                num(
-                    detail.rate > 0 && detail.rate < 1 ? "<1" : b.numbers.number(Math.round(detail.rate)),
-                    795,
-                    1111,
-                    29,
-                    251,
-                    0,
-                    accent);
+                num(b.numbers.estimate(detail.rate, b.displayPeriod(), false), 795, 1111, 29, 251, 0, accent);
                 num(b.numbers.number(detail.amount), 1084, 1111, 29, 364, 0, WHITE);
                 num(b.numbers.number((long) Math.floor(detail.rate * d.seconds)), 1486, 1111, 29, 282, 0, WHITE);
             }
@@ -120,13 +113,22 @@ final class MinerRenderer {
         }
     }
 
+    private static int estimateEnd(int side, Period period) {
+        return (side == 0 ? 1032 : 1684) - (period.unit.length() - 1) * 22;
+    }
+
     private void pool(Board b, int side, Entry detail) {
         Pool pool = b.pages[b.page][side];
         int n = pool.entries.size();
         int accent = side == 0 ? GOLD : ICE;
-        boolean stock = b.page == 1;
-        float end = side == 0 ? (stock ? 1066 : 1032) : (stock ? 1717 : 1684);
-        num(pool.total, end, 375, 29, stock ? 300 : 284, 1, accent);
+        if (b.page == 1) {
+            num(pool.total, side == 0 ? 1066 : 1717, 375, 29, 300, 1, accent);
+        } else {
+            // The atlas includes the per-second units. Cover them with the same header background.
+            if (b.period != Period.SECOND) sprite(LEFT[side] + 532, 354, 84, 42, LEFT[side] + 300, 354);
+            int end = estimateEnd(side, b.period);
+            num(pool.total, end, 375, 29, end - LEFT[side] - ESTIMATE_START, 1, accent);
+        }
         for (int k = 0; k < 81 && pool.row * 9 + k < n; k++) {
             int x = LEFT[side] + k % 9 * PITCH;
             int y = TOP + k / 9 * PITCH;
@@ -168,9 +170,12 @@ final class MinerRenderer {
                 ICE);
             text(d.aeUuid, 695, 165, 21, 656, WHITE);
         }
-        String hint = "按当前并行估算每秒产出";
+        String hint;
         if (b.page == 1) {
             hint = detail != null && detail.isFluid() ? "持容器点击装液 · Shift 批量" : "左键整组 · 右键半组 · Shift 入包";
+        } else {
+            String interval = b.period == Period.MONTH ? "每月（30 天）" : "每" + b.period.unit;
+            hint = overEstimate(b.page, mx, my) ? interval + "产出 · 点击切换周期" : "按当前并行估算" + interval + "产出";
         }
         text(hint, 1014, 282, 20, 345, STEEL);
         text((d.dimension == 0 ? "主世界  " : "") + "DIM " + d.dimension, 1576, 281, 22, 187, WHITE);
@@ -179,6 +184,11 @@ final class MinerRenderer {
         text(timing, 70, 863, 21, 365, STEEL);
         for (int i = 0; i < 2; i++) {
             text(b.pages[b.page][i].entries.size() + " 种", LEFT[i] + (b.page == 1 ? 177 : 152), 375, 20, 78, STEEL);
+            if (b.page == 0 && b.period != Period.SECOND) {
+                int x = estimateEnd(i, b.period) + 12;
+                String unit = (i == 0 ? "块/" : "mB/") + b.period.unit;
+                text(unit, x, 375, 21, LEFT[i] + 610 - x, i == 0 ? 0xDFC197 : 0x94CBE0);
+            }
         }
         if (detail == null) {
             text(b.page == 1 ? "暂无库存" : "当前维度没有可采资源", 590, 1095, 22, 175, STEEL);
@@ -189,7 +199,7 @@ final class MinerRenderer {
             : detail.icon == null ? "?" : detail.icon.getDisplayName();
         text(name, 593, 1080, 25, 165, detail.isFluid() ? ICE : GOLD);
         text(detail.isFluid() ? "流体" : "矿石", 594, 1117, 18, 160, STEEL);
-        text("预估产出 · " + unit + "/秒", 795, 1073, 19, 245, STEEL);
+        text("预估产出 · " + unit + "/" + b.displayPeriod().unit, 795, 1073, 19, 245, STEEL);
         text("当前库存 · " + unit, 1084, 1073, 19, 330, STEEL);
         text("每批预估 · " + unit, 1486, 1073, 19, 275, STEEL);
     }
