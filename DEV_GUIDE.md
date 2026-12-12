@@ -8,7 +8,7 @@
 
 正式版 **v1.0.3**（2026-12-12）对应 `main` 上的同名标签。`ElinarCurios-v1.0.3.jar` 兼容 GTNH 2.9.0 和 2.9.2。可选客户端资源包为 `ElinarCurios-HD-Wearables.zip`。
 
-后续开发在 `dev` 分支上进行，版本基线为 **v1.0.3**。开发包版本使用 `v1.0.3-dev-<12 位提交 SHA>`。已发布的开发包可在[固定预发布页](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)下载，构建和发布请求见[开发版发布说明](.github/dev-build.md)。
+后续开发在 `dev` 分支上进行，版本基线为 **v1.0.4**。开发包版本使用 `v1.0.4-dev-<12 位提交 SHA>`。已发布的开发包可在[固定预发布页](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)下载，构建和发布请求见[开发版发布说明](.github/dev-build.md)。
 
 变更记录不再手写在本文档里：一个 tag 对应一组提交，`git log v<旧版本>..v<新版本> --oneline` 就是这一版的更新日志。
 
@@ -142,11 +142,11 @@ src/main/resources/
 
 ### 3.2 标准构建命令(在项目根目录执行)
 
-v1.0.3-dev 默认使用 GTNH 2.9.2 正式版依赖。Python 3.11+ 读取 `tools/dev-build-dependencies.tsv`，从官方服务器包中提取运行时 JAR，逐一校验 SHA-256。默认目录为 `.gradle/gtnh-build-libs`，可用 `GTNH_BUILD_LIBS` 覆盖。已有服务器包时可给下载脚本加 `--pack <zip路径>`。
+v1.0.4-dev 默认使用 GTNH 2.9.2 正式版依赖。Python 3.11+ 读取 `tools/dev-build-dependencies.tsv`，从官方服务器包中提取运行时 JAR，逐一校验 SHA-256。默认目录为 `.gradle/gtnh-build-libs`，可用 `GTNH_BUILD_LIBS` 覆盖。已有服务器包时可给下载脚本加 `--pack <zip路径>`。
 
 ```powershell
 $env:JAVA_HOME = "F:\AI\toolchain\java\jdk25\jdk-25.0.4+7"
-$env:VERSION = "v1.0.3-dev-$((git rev-parse --short=12 HEAD))"
+$env:VERSION = "v1.0.4-dev-$((git rev-parse --short=12 HEAD))"
 python tools/dev-build-dependencies.py
 .\gradlew.bat build --no-daemon --console=plain
 
@@ -161,7 +161,7 @@ python tools/check-beam-compat.py "build/libs/ElinarCurios-$env:VERSION.jar"
 - 产物:`build\libs\ElinarCurios-v<版本>.jar`(reobf,可玩版);
 - 复制到 `dist\` 即为交付物;
 - 显示名带空格时（如 `v1.0.0 c7`）：构建前加 `$env:VERSION = "v1.0.0 c7"`，tag 仍用无空格的 `v1.0.0c7`。
-- 本地构建开发包时，先提交改动，再设置 `$env:VERSION = "v1.0.3-dev-$((git rev-parse --short=12 HEAD))"`。
+- 本地构建开发包时，先提交改动，再设置 `$env:VERSION = "v1.0.4-dev-$((git rev-parse --short=12 HEAD))"`。
 - 构建正式版时，在相应标签上将 `VERSION` 设为标签全名，例如 `v1.0.2`。发布前核对 JAR 文件名与包内 `mcmod.info` 版本一致。
 
 #### 3.2.1 受限环境(DSH sandbox,workspace-write)下构建(2026-09-22 实测可用)
