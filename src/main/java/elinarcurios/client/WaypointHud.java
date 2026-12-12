@@ -55,6 +55,8 @@ public final class WaypointHud {
     private double scanFraction = .176, lockYaw, lockPitch, pitchOverflow, focal;
     private double cx, cy, radius, sense, sphere;
     private boolean idleMarkers, keepLockTarget;
+    private HoneycombStyle style = HoneycombStyle.CYAN;
+    private int transparency;
     private int guiScale, focusedId = -1;
     private long focusedSince;
     private int page;
@@ -163,6 +165,8 @@ public final class WaypointHud {
         }
         range = BagSettings.hudRange(BagSettings.getFloat(bag, BagSettings.HUD_RANGE));
         idleMarkers = BagSettings.getBoolean(bag, BagSettings.HUD_IDLE_MARKERS);
+        style = HoneycombStyle.get((int) BagSettings.getFloat(bag, BagSettings.HUD_COLOR));
+        transparency = (int) BagSettings.getFloat(bag, BagSettings.HUD_TRANSPARENCY);
         if (!ready && --retry <= 0) {
             send(Op.HUD_SYNC, 0);
             retry = 100;
@@ -386,10 +390,11 @@ public final class WaypointHud {
             focusedId = focus;
             focusedSince = now;
         }
-        for (Slot s : slots) if (s != target) drawCell(s, false);
-        if (target != null) drawCell(target, true);
+        // Composite the tile fill over the world tethers, then draw labels and icons on top.
         drawTethers();
+        style.draw(slots, target, transparency);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1, 1, 1, 1);
         for (Slot s : slots) if (s != target) drawContents(mc, s, now);
         if (target != null) drawContents(mc, target, now);
         // The HUD is drawn after vanilla's crosshair. Leave a reticle over the selected cell.
@@ -432,6 +437,8 @@ public final class WaypointHud {
             tether(target);
         }
         GL11.glEnd();
+        // SCAN already drew each world marker in beacons().
+        if (phase == Phase.SCAN) return;
         GL11.glColor4f(.38f, .9f, 1, .8f);
         GL11.glBegin(GL11.GL_QUADS);
         for (Slot s : slots) if (s.point.inFront) marker(s.point);
@@ -449,15 +456,6 @@ public final class WaypointHud {
     private static void tether(Slot slot) {
         GL11.glVertex2d(slot.point.markerX, slot.point.markerY);
         GL11.glVertex2d(slot.x, slot.y);
-    }
-
-    private void drawCell(Slot s, boolean hot) {
-        if (hot) GL11.glColor4f(.27f, .21f, .09f, .93f);
-        else GL11.glColor4f(.035f, .12f, .16f, .85f);
-        polygon(s, GL11.GL_POLYGON);
-        if (hot) GL11.glColor4f(1, .79f, .32f, 1);
-        else GL11.glColor4f(.24f, .76f, .85f, .9f);
-        polygon(s, GL11.GL_LINE_LOOP);
     }
 
     private void drawContents(Minecraft mc, Slot s, long now) {
@@ -526,9 +524,4 @@ public final class WaypointHud {
         return Math.max(0, Math.min(overflow, (seconds - pause) * speed));
     }
 
-    private static void polygon(Slot s, int mode) {
-        GL11.glBegin(mode);
-        for (int i = 0; i < 6; i++) GL11.glVertex2d(s.vx[i], s.vy[i]);
-        GL11.glEnd();
-    }
 }

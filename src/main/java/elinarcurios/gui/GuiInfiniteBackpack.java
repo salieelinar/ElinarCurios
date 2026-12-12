@@ -35,6 +35,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 import elinarcurios.ElinarCurios;
+import elinarcurios.client.HoneycombStyle;
 import elinarcurios.client.RenderItemInfinity;
 import elinarcurios.gui.BackpackButton.Style;
 import elinarcurios.inventory.ContainerInfiniteBackpack;
@@ -73,6 +74,10 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private static final int ROW_HEIGHT = 14;
     private static final int VALUE_BOX_X = 342;
     private static final int VALUE_BOX_WIDTH = 42;
+    private static final int SLIDER_X = 216;
+    private static final int PALETTE_X = 116;
+    private static final int SWATCH_WIDTH = 36, SWATCH_HEIGHT = 20, SWATCH_COLUMNS = 8;
+    private int dragTransparency = -1;
     private boolean extraConfigOpen;
     private int configPage = 1;
     private GuiTextField valueEditor;
@@ -127,6 +132,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     public void initGui() {
         super.initGui();
         cancelValueEditor();
+        dragTransparency = -1;
         buttonList.clear();
         final int bodyTop = guiTop + EAR_HEIGHT;
         final int dialogX = (width - CONFIRM_WIDTH) / 2;
@@ -216,7 +222,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             buttonList.add(tab);
         }
         for (int id = 0; id < BagSettings.COUNT; id++) {
-            if (!BackpackBuffHandler.isAvailable(id)) continue;
+            if (id == BagSettings.HUD_COLOR || !BackpackBuffHandler.isAvailable(id)) continue;
             final int row = rowY(id);
             final int button = BTN_EXTRA_BASE + id * 3;
             if (BagSettings.isBoolean(id)) {
@@ -237,6 +243,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             if (id >= BagSettings.BUFF_RESISTANCE) y += 10;
             if (id >= BagSettings.MINE_LIGHT) y += 10;
         }
+        if (id == BagSettings.HUD_TRANSPARENCY || id == BagSettings.HUD_COLOR) y += 5;
         return y;
     }
 
@@ -246,6 +253,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     private void setExtraConfigOpen(final boolean open) {
         extraConfigOpen = open;
+        dragTransparency = -1;
         if (open) configPage = 1;
         cancelValueEditor();
         refreshConfigVisibility();
@@ -299,6 +307,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         if (mouseX < panelX() + VALUE_BOX_X || mouseX >= panelX() + VALUE_BOX_X + VALUE_BOX_WIDTH) return -1;
         for (int id = 0; id < BagSettings.COUNT; id++) {
             if (BagSettings.pageOf(id) != configPage || id == BagSettings.HUD_RANGE
+                || id == BagSettings.HUD_COLOR
                 || BagSettings.isBoolean(id)
                 || !BackpackBuffHandler.isAvailable(id)) continue;
             if (mouseY >= rowY(id) && mouseY < rowY(id) + 12) return id;
@@ -335,7 +344,6 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private void commitValueEditor() {
         if (valueEditor == null || valueEditorId < 0) return;
         final int settingId = valueEditorId;
-        final ItemStack bag = getContainer().getBagStack();
         final String text = valueEditor.getText()
             .trim();
         float value;
@@ -349,10 +357,8 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             cancelValueEditor();
             return;
         }
-        final float stored = BagSettings.set(bag, settingId, value);
-        ElinarCurios.networkWrapper.sendToServer(new SetBagSettingPacket.Message(settingId, stored));
         cancelValueEditor();
-        refreshExtraConfig();
+        storeSetting(settingId, value);
     }
 
     private boolean isMouseOverValueEditor(final int mouseX, final int mouseY) {
@@ -379,7 +385,13 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 * (isShiftKeyDown() && settingId != BagSettings.HUD_RANGE ? 10F : 1F);
             next = action == 1 ? current + step : current - step;
         }
-        final float stored = BagSettings.set(bag, settingId, next);
+        storeSetting(settingId, next);
+    }
+
+    private void storeSetting(int settingId, float value) {
+        final ItemStack bag = getContainer().getBagStack();
+        if (!ItemInfiniteBackpack.isInfiniteBackpack(bag)) return;
+        final float stored = BagSettings.set(bag, settingId, value);
         ElinarCurios.networkWrapper.sendToServer(new SetBagSettingPacket.Message(settingId, stored));
         refreshExtraConfig();
     }
@@ -411,6 +423,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             setExtraConfigOpen(false);
         } else if (button.id >= BTN_EXTRA_PAGE_BASE) {
             cancelValueEditor();
+            dragTransparency = -1;
             configPage = button.id - BTN_EXTRA_PAGE_BASE;
             refreshConfigVisibility();
             refreshExtraConfig();
@@ -605,6 +618,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     }
 
     private String valueLabel(final int id, final float value) {
+        if (id == BagSettings.HUD_TRANSPARENCY) return Math.round(value) + "%";
         if (id == BagSettings.HUD_RANGE) {
             int range = BagSettings.hudRange(value);
             return range == Integer.MAX_VALUE ? I18n.format("elinarcurios.config.unlimited") : Integer.toString(range);
@@ -636,12 +650,16 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             int row = rowY(id);
             drawRect(x + 114, row - 1, x + 407, row + 12, (BagSettings.rowOf(id) % 2 == 0) ? 0xFF384C5F : 0xFF3D5164);
             fontRendererObj.drawString(I18n.format(BagSettings.LANG_KEYS[id]), x + 119, row + 2, BackpackButton.INK);
-            if (!BagSettings.isBoolean(id)) {
+            if (id == BagSettings.HUD_COLOR) {
+                drawHoneycombOptions(bag, mouseX, mouseY);
+            } else if (!BagSettings.isBoolean(id)) {
                 int left = x + VALUE_BOX_X;
                 drawRect(left, row, left + VALUE_BOX_WIDTH, row + 12, id == valueEditorId ? 0xFFCC91A9 : 0xFF70879A);
                 drawRect(left + 1, row + 1, left + VALUE_BOX_WIDTH - 1, row + 11, 0xFF2E4051);
                 if (id != valueEditorId) {
-                    String label = valueLabel(id, BagSettings.getFloat(bag, id));
+                    String label = valueLabel(
+                        id,
+                        id == BagSettings.HUD_TRANSPARENCY ? transparency(bag) : BagSettings.getFloat(bag, id));
                     fontRendererObj.drawString(
                         label,
                         left + (VALUE_BOX_WIDTH - fontRendererObj.getStringWidth(label)) / 2,
@@ -656,6 +674,81 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             final GuiButton button = (GuiButton) o;
             if (button.visible) button.drawButton(mc, mouseX, mouseY);
         }
+    }
+
+    private int transparency(ItemStack bag) {
+        return dragTransparency >= 0 ? dragTransparency : (int) BagSettings.getFloat(bag, BagSettings.HUD_TRANSPARENCY);
+    }
+
+    private int sliderValue(int mouseX) {
+        return Math.max(0, Math.min(100, mouseX - panelX() - SLIDER_X));
+    }
+
+    private int swatchAt(int mouseX, int mouseY) {
+        int x = mouseX - panelX() - PALETTE_X;
+        int y = mouseY - rowY(BagSettings.HUD_COLOR) - 15;
+        if (x < 0 || x >= SWATCH_COLUMNS * SWATCH_WIDTH || y < 0 || y >= 2 * SWATCH_HEIGHT) return -1;
+        return x / SWATCH_WIDTH + y / SWATCH_HEIGHT * SWATCH_COLUMNS;
+    }
+
+    private boolean clickHoneycombOptions(int mouseX, int mouseY) {
+        if (configPage != 4) return false;
+        int x = mouseX - panelX() - SLIDER_X;
+        int y = mouseY - rowY(BagSettings.HUD_TRANSPARENCY);
+        if (x >= -3 && x <= 103 && y >= 0 && y < 12) {
+            dragTransparency = sliderValue(mouseX);
+            return true;
+        }
+        int color = swatchAt(mouseX, mouseY);
+        if (color < 0) return false;
+        storeSetting(BagSettings.HUD_COLOR, color);
+        return true;
+    }
+
+    private void drawHoneycombOptions(ItemStack bag, int mouseX, int mouseY) {
+        int x = panelX(), row = rowY(BagSettings.HUD_COLOR);
+        int selected = (int) BagSettings.getFloat(bag, BagSettings.HUD_COLOR);
+        int hover = swatchAt(mouseX, mouseY);
+        HoneycombStyle style = HoneycombStyle.get(hover < 0 ? selected : hover);
+        String name = style.label();
+        fontRendererObj.drawString(name, x + 402 - fontRendererObj.getStringWidth(name), row + 2, BackpackButton.INK);
+
+        int start = x + SLIDER_X, y = rowY(BagSettings.HUD_TRANSPARENCY) + 6;
+        int amount = transparency(bag), thumb = start + amount;
+        drawRect(start - 1, y - 2, start + 102, y + 2, 0xFF203143);
+        drawRect(start, y - 1, thumb + 1, y + 1, 0xFFE1AAC6);
+        drawRect(thumb - 3, y - 5, thumb + 4, y + 5, 0xFF243447);
+        drawRect(thumb - 2, y - 4, thumb + 3, y + 4, dragTransparency >= 0 ? 0xFFFFC6DC : 0xFFE7EDF0);
+
+        for (int i = 0; i <= BagSettings.maxValue(BagSettings.HUD_COLOR); i++) {
+            int left = x + PALETTE_X + i % SWATCH_COLUMNS * SWATCH_WIDTH + 1;
+            int top = row + 16 + i / SWATCH_COLUMNS * SWATCH_HEIGHT;
+            int right = left + SWATCH_WIDTH - 2, bottom = top + SWATCH_HEIGHT - 2;
+            int edge = i == selected ? 0xFFFFFFFF : i == hover ? 0xFFE1AAC6 : 0xFF637C90;
+            drawRect(left, top, right, bottom, edge);
+            drawRect(left + 1, top + 1, right - 1, bottom - 1, 0xFF203143);
+            drawRect(left + 2, top + 2, right - 2, bottom - 2, 0xFF000000 | HoneycombStyle.get(i).accent);
+            if (i == selected) {
+                drawRect(right - 10, top + 2, right - 2, top + 10, 0xFF203143);
+                drawRect(right - 9, top + 6, right - 8, top + 7, 0xFFFFFFFF);
+                for (int j = 0; j < 4; j++)
+                    drawRect(right - 8 + j, top + 7 - j, right - 7 + j, top + 8 - j, 0xFFFFFFFF);
+            }
+        }
+
+        int top = row + 59;
+        drawRect(x + 114, top, x + 407, top + 60, 0xFF384C5F);
+        fontRendererObj.drawString(ui("hudPreview"), x + 119, top + 8, BackpackButton.INK);
+        fontRendererObj.drawString(ui("hudOpaque"), x + 119, top + 26, BackpackButton.MUTED);
+        fontRendererObj.drawString(ui("hudClear"), x + 119, top + 40, BackpackButton.MUTED);
+        drawRect(x + 227, top, x + 407, top + 60, 0xFF536779);
+        for (int j = 0; j < 5; j++) {
+            for (int i = j % 2; i < 15; i += 2) {
+                int a = x + 227 + i * 12, b = top + j * 12;
+                drawRect(a, b, a + 12, b + 12, 0xFF46596C);
+            }
+        }
+        style.preview(x + 317, top + 30, amount);
     }
 
     private void drawGroupTitle(int id, String key) {
@@ -873,6 +966,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                     }
                     commitValueEditor();
                 }
+                if (clickHoneycombOptions(p_73864_1_, p_73864_2_)) return;
                 final int valueId = valueSettingAt(p_73864_1_, p_73864_2_);
                 if (valueId >= 0) {
                     beginValueEdit(valueId);
@@ -991,6 +1085,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     protected void mouseClickMove(int p_146273_1_, int p_146273_2_, int p_146273_3_, long p_146273_4_) {
         p_146273_1_ = localPosition(p_146273_1_, width);
         p_146273_2_ = localPosition(p_146273_2_, height);
+        if (dragTransparency >= 0 && p_146273_3_ == 0) dragTransparency = sliderValue(p_146273_1_);
         if (extraConfigOpen || confirmingUnequip) return;
         Slot slot = getSlotAtPosition(p_146273_1_, p_146273_2_);
         ItemStack itemstack = mc.thePlayer.inventory.getItemStack();
@@ -1051,6 +1146,12 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     protected void mouseMovedOrUp(int p_146286_1_, int p_146286_2_, int p_146286_3_) {
         p_146286_1_ = localPosition(p_146286_1_, width);
         p_146286_2_ = localPosition(p_146286_2_, height);
+        if (dragTransparency >= 0 && p_146286_3_ == 0) {
+            // Preview locally while dragging. Send just the final value to the server.
+            dragTransparency = -1;
+            storeSetting(BagSettings.HUD_TRANSPARENCY, sliderValue(p_146286_1_));
+            return;
+        }
         if (extraConfigOpen || confirmingUnequip) {
             if (selectedButton != null && p_146286_3_ == 0) {
                 selectedButton.mouseReleased(p_146286_1_, p_146286_2_);

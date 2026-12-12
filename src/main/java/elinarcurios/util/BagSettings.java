@@ -54,7 +54,9 @@ public final class BagSettings {
 
     public static final int HUD_RANGE = 27;
     public static final int HUD_IDLE_MARKERS = 28;
-    public static final int COUNT = 29;
+    public static final int HUD_TRANSPARENCY = 29;
+    public static final int HUD_COLOR = 30;
+    public static final int COUNT = 31;
 
     /** The last detent has no distance cutoff. */
     public static int hudRange(float index) {
@@ -67,7 +69,7 @@ public final class BagSettings {
         "jump", "hillStep", "mineBoost", "naturalist", "reveal", "nodes", "healthBonus", "healthRegen",
         "buffResistance", "buffAbsorption", "buffHaste", "buffStrength", "buffJump", "buffReflect", "buffVisRegen",
         "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds",
-        "hudRange", "hudIdleMarkers" };
+        "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -80,15 +82,15 @@ public final class BagSettings {
         "elinarcurios.config.buffVisRegen", "elinarcurios.config.buffMineLight", "elinarcurios.config.buffWellFed",
         "elinarcurios.config.buffVampiricAura", "elinarcurios.config.buffSoulCross",
         "elinarcurios.config.itemMagnetRadius", "elinarcurios.config.tossDelaySeconds", "elinarcurios.config.hudRange",
-        "elinarcurios.config.hudIdleMarkers" };
+        "elinarcurios.config.hudIdleMarkers", "elinarcurios.config.hudTransparency", "elinarcurios.config.hudColor" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
         true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false,
-        false, true };
+        false, true, false, false };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
-        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F };
+        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
-        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F };
+        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F };
 
     private BagSettings() {}
 
@@ -101,7 +103,7 @@ public final class BagSettings {
         if (id >= 0 && id <= NODES) return 1;
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
         if (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS) return 3;
-        if (id >= HUD_RANGE && id <= HUD_IDLE_MARKERS) return 4;
+        if (id >= HUD_RANGE && id <= HUD_COLOR) return 4;
         return 0;
     }
 
@@ -154,6 +156,7 @@ public final class BagSettings {
         // Booleans are stored as NBT booleans (byte tags); reading them with getFloat would
         // throw a ClassCastException, so they take a separate path.
         if (isBoolean(id)) return tag.getBoolean(KEYS[id]) ? 1F : 0F;
+        if (id == HUD_COLOR || id == HUD_TRANSPARENCY) return clamp(id, tag.getFloat(KEYS[id]));
         return tag.getFloat(KEYS[id]);
     }
 
@@ -163,8 +166,10 @@ public final class BagSettings {
 
     public static float clamp(final int id, final float value) {
         if (isBoolean(id)) return value == 0F ? 0F : 1F;
-        if (id == ITEM_MAGNET_RADIUS || id == TOSS_DELAY_SECONDS || id == HUD_RANGE)
-            return Math.max(minValue(id), Math.min(Math.round(value), maxValue(id)));
+        if (id == ITEM_MAGNET_RADIUS || id == TOSS_DELAY_SECONDS
+            || id == HUD_RANGE
+            || id == HUD_TRANSPARENCY
+            || id == HUD_COLOR) return Math.max(minValue(id), Math.min(Math.round(value), maxValue(id)));
         final float max = maxValue(id);
         if (value < 0F) return 0F;
         return value > max ? max : value;
