@@ -212,21 +212,21 @@ gt.blockmachines.elinar.machine.comprehensive_mining_plant.name=综合采掘工�
 elinarinfminer.gui.title=综合采掘工厂
 elinarinfminer.gui.parallel.title=并行 / 产出模式
 elinarinfminer.gui.parallel.hint=并行：下次启动生效；模式：立即生效
-elinarinfminer.gui.parallel.limits=矿石 1~48000 / 流体 0~2000
+elinarinfminer.gui.parallel.limits=矿石 1~1024000 / 流体 0~64000
 elinarinfminer.gui.mode=产出模式
 elinarinfminer.gui.ore=矿石并行
 elinarinfminer.gui.fluid=流体并行
 elinarcurios.miner.desc.type=采掘工厂
 elinarcurios.miner.desc.summary=综合资源采集集合体
-elinarcurios.miner.desc.power=每一并行消耗32768EU/t（LuV）
+elinarcurios.miner.desc.power=每个有效并行 32,768 EU/t，无对应资源时只保留电量缓冲
 elinarcurios.miner.desc.ore=矿石并行 64矿石/秒
 elinarcurios.miner.desc.fluid=流体并行 一权重/秒
-elinarcurios.miner.desc.modes=三种产出模式（GUI 并行面板切换，或 /Elinar setore mod1~3）：
+elinarcurios.miner.desc.modes=三种产出模式（主界面切换，或 /Elinar setore mod1~3）：
 elinarcurios.miner.desc.realtime=mod1 实时：每秒结算并排队送入 AE
 elinarcurios.miner.desc.gather=mod2 汇集：每秒产进缓存，每 %s 秒批量排队
 elinarcurios.miner.desc.settle=mod3 结算：每 %s 秒结算产出并排队
 elinarcurios.miner.desc.interval=全服矿厂轮流写入 AE，繁忙时分多个 tick 完成
-elinarcurios.miner.desc.network=放置连接个人无线网络，通过AE输出资源
+elinarcurios.miner.desc.network=库存可手取或输出到 AE，拆机时余电退回无线电网
 elinarcurios.miner.desc.chunk=自带区块加载，服务器重启后自动恢复
 
 # ---- StructureLib 全息投影仪取料兼容（2026-10-26） ----

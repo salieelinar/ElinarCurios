@@ -62,16 +62,16 @@ import mcp.mobius.waila.api.IWailaDataAccessor;
  * 综合采掘工厂（1×1×1 多方块，0.2.0-alpha）。
  *
  * <p>
- * 控制器单方块即可成型，直接使用 GT 的 MTEMultiBlockBaseGui。
+ * 控制器单方块即可成型，使用采掘终端。
  */
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTEComprehensiveMiningPlant>
     implements IGridProxyable, IActionHost, ISurvivalConstructable {
 
-    public static final int EU_PER_PARALLEL = 32768;
+    public static final int EU_PER_PARALLEL = MinerMath.EU_PER_LANE;
     public static final int ORE_PER_SECOND_PER_PARALLEL = 64;
-    public static final int MAX_ORE_PARALLEL = 48000;
-    public static final int MAX_FLUID_PARALLEL = 2000;
+    public static final int MAX_ORE_PARALLEL = 1_024_000;
+    public static final int MAX_FLUID_PARALLEL = 64_000;
 
     /** 产出模式 mod1：每秒产一次、每秒直接倾倒进 AE（前期）。 */
     public static final int MODE_REALTIME = 1;
@@ -174,22 +174,30 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         return getBaseMetaTileEntity() != null && getBaseMetaTileEntity().isAllowedToWork();
     }
 
+    int workingOres() {
+        return MinerMath.active(oreParallel, resources != null && resources.ores.length > 0);
+    }
+
+    int workingFluids() {
+        return MinerMath.active(fluidParallel, resources != null && resources.oils.length > 0);
+    }
+
     public long getPerTickEUt() {
-        return (long) (oreParallel + fluidParallel) * EU_PER_PARALLEL;
+        return MinerMath.power(workingOres(), workingFluids());
     }
 
     public long getPerSecondEUt() {
-        return (long) (oreParallel + fluidParallel) * EU_PER_PARALLEL * TICKS_PER_SECOND;
+        return getPerTickEUt() * TICKS_PER_SECOND;
     }
 
     public long getEnergyPercent() {
         long cap = bufferCapacity();
         if (cap <= 0L) return 0L;
-        return Math.max(0L, Math.min(100L, energyBuffer * 100L / cap));
+        return Math.max(0L, Math.min(100L, Math.min(cap, energyBuffer) * 100L / cap));
     }
 
     public long getOrePerSecond() {
-        return (long) ORE_PER_SECOND_PER_PARALLEL * oreParallel;
+        return (long) ORE_PER_SECOND_PER_PARALLEL * workingOres();
     }
 
     public String getDimensionHint() {
@@ -493,12 +501,18 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         }
 
         boolean working = false;
+        if (allowed && !inventory.hasRoom(resources, progress, workingOres(), workingFluids())) {
+            // Preserve paid work; even a full local stock can still be emptied manually or through AE.
+            if (!inventory.hasRequests()) scheduleExport();
+            base.disableWorking();
+            allowed = false;
+        }
         if (allowed) {
             long cost = getPerTickEUt();
             if (energyBuffer >= cost || refillEnergy(getPerSecondEUt())) {
                 energyBuffer -= cost;
                 workTicks++;
-                progress.paidTick(oreParallel, fluidParallel);
+                if (cost > 0) progress.paidTick(workingOres(), workingFluids());
                 working = true;
                 if (aTick % REFILL_INTERVAL == 0) refillEnergy(bufferCapacity());
             } else {
@@ -509,8 +523,9 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         boolean settleMode = mode == MODE_SETTLE;
         boolean produced = progress.ticks >= (settleMode ? interval : TICKS_PER_SECOND);
         if (produced) settlePending();
-        boolean timerActive = working || produced || inventory.hasStock();
-        if (timerActive && progress.flushDue(interval, settleMode, produced, working)) scheduleExport();
+        boolean producing = working && getPerTickEUt() > 0;
+        boolean timerActive = producing || produced || inventory.hasStock();
+        if (timerActive && progress.flushDue(interval, settleMode, produced, producing)) scheduleExport();
         if (working != wasWorking || (working && !produced && workTicks % TICKS_PER_SECOND == 0)) markMachineDirty();
         wasWorking = working;
     }
@@ -535,7 +550,9 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         mOutputFluids = fluids == 0 ? null : new FluidStack[fluids];
         for (int i = 0; i < fluids; i++) {
             MiningResources.Oil oil = resources.oils[i];
-            mOutputFluids[i] = new FluidStack(oil.fluid, (int) Math.max(1L, Math.round(fluidRate(oil))));
+            mOutputFluids[i] = new FluidStack(
+                oil.fluid,
+                (int) Math.min(Integer.MAX_VALUE, Math.max(1L, Math.round(fluidRate(oil)))));
         }
     }
 
@@ -599,8 +616,49 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         return actionSource;
     }
 
-    private long bufferCapacity() {
-        return (long) (oreParallel + fluidParallel) * EU_PER_PARALLEL * TICKS_PER_SECOND * 60L * 2L;
+    long bufferCapacity() {
+        return MinerMath.capacity(oreParallel, fluidParallel);
+    }
+
+    MiningResources profile() {
+        return resources;
+    }
+
+    MiningInventory stock() {
+        return inventory;
+    }
+
+    long storedEnergy() {
+        return energyBuffer;
+    }
+
+    int secondsToExport() {
+        int ticks = mode == MODE_SETTLE ? progress.ticks : progress.flushTicks;
+        return Math.max(0, getIntervalSeconds() - ticks / TICKS_PER_SECOND);
+    }
+
+    UUID wirelessAccount() {
+        return owner == null ? null : SpaceProjectManager.getLeader(owner);
+    }
+
+    boolean operating() {
+        return wasWorking && getPerTickEUt() > 0;
+    }
+
+    boolean gridOnline() {
+        return proxy != null && proxy.isActive();
+    }
+
+    int gridOwner() {
+        if (gridOnline()) {
+            try {
+                return proxy.getSecurity()
+                    .getOwner();
+            } catch (GridAccessException ignored) {
+                // A grid rebuild may briefly invalidate the cache.
+            }
+        }
+        return -1;
     }
 
     private boolean refillEnergy(long target) {
@@ -638,6 +696,8 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
     @Override
     public void setItemNBT(NBTTagCompound tag) {
         super.setItemNBT(tag);
+        // Stored EU belongs to the original wireless account, never to the portable controller.
+        tag.removeTag("energyBuffer");
         IGregTechTileEntity base = getBaseMetaTileEntity();
         if (base == null || !base.isServerSide() || base.getWorld() == null) return;
         // GT normally asks for the drop BEFORE onBlockDestroyed. Settle a copy in the source dimension.
@@ -658,8 +718,10 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
             // The portable stock is already in the drop. Exporting here would duplicate it.
             MinerScheduler.INSTANCE.cancel(this);
             UUID account = owner != null ? owner : base.getOwnerUuid();
-            if (energyBuffer > 0 && account != null
-                && WirelessNetworkManager.addEUToGlobalEnergyMap(account, energyBuffer)) energyBuffer = 0L;
+            if (account != null) {
+                energyBuffer = MinerMath
+                    .refund(energyBuffer, amount -> WirelessNetworkManager.addEUToGlobalEnergyMap(account, amount));
+            }
             releaseChunk();
         }
         super.onBlockDestroyed();

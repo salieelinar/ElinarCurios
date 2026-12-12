@@ -18,6 +18,29 @@ final class MiningInventory {
     private final Map<GTUtility.ItemId, Double> oreCredit = new HashMap<>();
     private final Map<Fluid, Long> fluidCredit = new HashMap<>();
 
+    // Only inspect individual balances in the last maximum-size batch before Long.MAX_VALUE.
+    private static final long THRESHOLD = Long.MAX_VALUE - MinerMath.fluidWhole(
+        Integer.MAX_VALUE,
+        (long) MinerProgress.MAX_TICKS * MTEComprehensiveMiningPlant.MAX_FLUID_PARALLEL,
+        MinerProgress.FLUID_DIVISOR - 1);
+    private boolean nearLimit;
+
+    boolean hasRoom(MiningResources resources, MinerProgress progress, int ores, int liquids) {
+        if (!nearLimit || resources == null) return true;
+        double total = (double) MTEComprehensiveMiningPlant.ORE_PER_SECOND_PER_PARALLEL * (progress.oreTicks + ores)
+            / MinerProgress.SECOND;
+        for (MiningResources.Ore ore : resources.ores) {
+            long next = (long) (oreCredit.getOrDefault(ore.id, 0.0) + total * ore.share);
+            if (Long.MAX_VALUE - items.stock.getOrDefault(ore.id, 0L) < next) return false;
+        }
+        for (MiningResources.Oil oil : resources.oils) {
+            long next = MinerMath
+                .fluidWhole(oil.amount, progress.fluidTicks + liquids, fluidCredit.getOrDefault(oil.fluid, 0L));
+            if (Long.MAX_VALUE - fluids.stock.getOrDefault(oil.fluid, 0L) < next) return false;
+        }
+        return true;
+    }
+
     void produce(MiningResources resources, MinerProgress progress) {
         double total = (double) MTEComprehensiveMiningPlant.ORE_PER_SECOND_PER_PARALLEL * progress.oreTicks
             / MinerProgress.SECOND;
@@ -25,15 +48,14 @@ final class MiningInventory {
             double credit = oreCredit.getOrDefault(ore.id, 0.0) + total * ore.share;
             long whole = (long) credit;
             oreCredit.put(ore.id, credit - whole);
-            if (whole > 0) items.stock.merge(ore.id, whole, Long::sum);
+            if (whole > 0) nearLimit |= items.stock.merge(ore.id, whole, Math::addExact) >= THRESHOLD;
         }
         if (progress.fluidTicks == 0) return;
         for (MiningResources.Oil oil : resources.oils) {
-            // Even Integer.MAX_VALUE * 2000 * 86400 * 20 fits in a long.
-            long units = fluidCredit.getOrDefault(oil.fluid, 0L) + oil.amount * progress.fluidTicks;
-            long whole = units / MinerProgress.FLUID_DIVISOR;
-            fluidCredit.put(oil.fluid, units % MinerProgress.FLUID_DIVISOR);
-            if (whole > 0) fluids.stock.merge(oil.fluid, whole, Long::sum);
+            long carry = fluidCredit.getOrDefault(oil.fluid, 0L);
+            long whole = MinerMath.fluidWhole(oil.amount, progress.fluidTicks, carry);
+            fluidCredit.put(oil.fluid, MinerMath.fluidRemainder(oil.amount, progress.fluidTicks, carry));
+            if (whole > 0) nearLimit |= fluids.stock.merge(oil.fluid, whole, Math::addExact) >= THRESHOLD;
         }
     }
 
@@ -71,9 +93,10 @@ final class MiningInventory {
         if (due != null) tag.setLong("due", due);
     }
 
-    private static <K> void readAmounts(NBTTagCompound tag, MinerStock<K> buffer, K key) {
+    private <K> void readAmounts(NBTTagCompound tag, MinerStock<K> buffer, K key) {
         long n = tag.getLong("n");
         if (n <= 0) return;
+        nearLimit |= n >= THRESHOLD;
         buffer.stock.put(key, n);
         long due = Math.min(n, tag.getLong("due"));
         if (due > 0) buffer.requests.put(key, due);
@@ -115,6 +138,7 @@ final class MiningInventory {
     }
 
     void read(NBTTagCompound nbt) {
+        nearLimit = false;
         items.clear();
         fluids.clear();
         oreCredit.clear();

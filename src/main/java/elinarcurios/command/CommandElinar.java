@@ -233,7 +233,7 @@ public class CommandElinar implements ICommand {
                 + fluid
                 + "X / 矿石 "
                 + ore
-                + "X（已立即生效，无需开关机；耗电 "
+                + "X（已立即生效，无需开关机，单台耗电上限 "
                 + String.format(Locale.ROOT, "%,d", euPerTick)
                 + " EU/t）");
         if (noEnergy > 0) {

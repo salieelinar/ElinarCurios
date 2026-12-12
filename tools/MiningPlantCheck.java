@@ -77,7 +77,7 @@ public final class MiningPlantCheck {
         stock.schedule();
         stock.commit("ore", 7, 7);
         check(stock.stock.get("ore") == 7 && stock.requests.isEmpty(), "full network lost items or spun");
-        long max = 48000L * 64 * 86400;
+        long max = 1_024_000L * 64 * 86400;
         stock.stock.put("ore", max);
         stock.schedule();
         long sent = 0;
@@ -115,11 +115,60 @@ public final class MiningPlantCheck {
         check(progress.ticks == 20, "counted non-working ticks");
     }
 
+    private static void terminal() {
+        MinerStock<String> pool = new MinerStock<>();
+        pool.stock.put("ore", 100L);
+        pool.schedule();
+        pool.stock.put("ore", 180L);
+        pool.withdraw("ore", 64);
+        check(pool.batch("ore") == 36, "hand extraction replayed by AE");
+        pool.commit("ore", 36, 4);
+        pool.withdraw("ore", 16);
+        check(pool.stock.get("ore") == 68 && pool.requests.isEmpty(), "stale requests after taking a partial batch");
+        pool.schedule();
+        pool.withdraw("ore", 68);
+        check(pool.stock.isEmpty() && pool.requests.isEmpty(), "empty stock in queue");
+        boolean rejected = false;
+        try {
+            pool.withdraw("ore", 1);
+        } catch (IllegalArgumentException expected) {
+            rejected = true;
+        }
+        check(rejected, "stale viewer extracted unavailable item");
+
+        int ores = 1_024_000, fluids = 64_000;
+        long buffer = MinerMath.capacity(ores, fluids);
+        check(buffer == 85_563_801_600_000L, "buffer depends on available lanes");
+        for (int flags = 0; flags < 4; flags++) {
+            int o = MinerMath.active(ores, (flags & 1) != 0);
+            int f = MinerMath.active(fluids, (flags & 2) != 0);
+            long cost = MinerMath.power(o, f);
+            check(cost == new long[] { 0, 33_554_432_000L, 2_097_152_000L, 35_651_584_000L }[flags], "idle cost");
+            long left = buffer - cost * 20;
+            long[] returned = { 0 };
+            check(MinerMath.refund(left, eu -> false) == left, "failed refund lost balance");
+            for (int i = 0; i < 2; i++) left = MinerMath.refund(left, eu -> { returned[0] += eu; return true; });
+            check(left == 0 && returned[0] + cost * 20 == buffer, "double refund or idle drain");
+        }
+        java.util.Random rng = new java.util.Random(104);
+        for (int i = 0; i < 10000; i++) {
+            int amount = i == 0 ? Integer.MAX_VALUE : rng.nextInt(Integer.MAX_VALUE);
+            long ticks = (long) (i == 0 ? MinerProgress.MAX_TICKS : rng.nextInt(MinerProgress.MAX_TICKS)) * fluids;
+            long carry = rng.nextInt(MinerProgress.FLUID_DIVISOR);
+            java.math.BigInteger[] result = java.math.BigInteger.valueOf(amount).multiply(java.math.BigInteger.valueOf(ticks))
+                .add(java.math.BigInteger.valueOf(carry)).divideAndRemainder(java.math.BigInteger.valueOf(MinerProgress.FLUID_DIVISOR));
+            check(MinerMath.fluidWhole(amount, ticks, carry) == result[0].longValueExact(), "overflow in fluid batch");
+            check(MinerMath.fluidRemainder(amount, ticks, carry) == result[1].longValueExact(), "lost fluid carry");
+        }
+        check(MinerMath.fluidWhole(400_000_000, 64_000L * 20 * 86400, 0) == 442_368_000_000_000L, "24 hour batch");
+    }
+
     public static void main(String[] args) {
         hundredMachines();
         deferAndCancel();
         transfer();
         accounting();
+        terminal();
         System.out.println("Mining plant checks passed.");
     }
 }

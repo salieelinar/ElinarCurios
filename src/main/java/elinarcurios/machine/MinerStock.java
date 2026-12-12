@@ -9,6 +9,17 @@ final class MinerStock<K> {
     final Map<K, Long> stock = new LinkedHashMap<>();
     final Map<K, Long> requests = new LinkedHashMap<>();
 
+    /** Hand extraction consumes the queued portion first. Never replay it on the next AE turn. */
+    void withdraw(K key, long amount) {
+        long held = stock.getOrDefault(key, 0L);
+        if (amount <= 0 || amount > held) throw new IllegalArgumentException("Invalid mining withdrawal");
+        if (held == amount) stock.remove(key);
+        else stock.put(key, held - amount);
+        long due = requests.getOrDefault(key, 0L);
+        if (due <= amount) requests.remove(key);
+        else requests.put(key, due - amount);
+    }
+
     void schedule() {
         requests.putAll(stock);
     }

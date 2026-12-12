@@ -216,21 +216,21 @@ gt.blockmachines.elinar.machine.comprehensive_mining_plant.name=Comprehensive Mi
 elinarinfminer.gui.title=Comprehensive Mining Plant
 elinarinfminer.gui.parallel.title=Parallel / Output Mode
 elinarinfminer.gui.parallel.hint=Parallel: next start; mode: instant
-elinarinfminer.gui.parallel.limits=Ore 1~48000 / Fluid 0~2000
+elinarinfminer.gui.parallel.limits=Ore 1~1024000 / Fluid 0~64000
 elinarinfminer.gui.mode=Output mode
 elinarinfminer.gui.ore=Ore Parallel
 elinarinfminer.gui.fluid=Fluid Parallel
 elinarcurios.miner.desc.type=Miner, CMP
 elinarcurios.miner.desc.summary=Comprehensive Resource Harvester
-elinarcurios.miner.desc.power=32768 EU/t per parallel (LuV)
+elinarcurios.miner.desc.power=32,768 EU/t per active parallel. Idle lanes retain their energy buffer.
 elinarcurios.miner.desc.ore=Ore: 64 ores/s per parallel
 elinarcurios.miner.desc.fluid=Fluid: 1 weight/s per parallel
-elinarcurios.miner.desc.modes=Select an output mode in the parallel panel or with /Elinar setore mod1~3
+elinarcurios.miner.desc.modes=Select an output mode on the main screen or with /Elinar setore mod1~3
 elinarcurios.miner.desc.realtime=mod1 realtime: queues output for AE every second
 elinarcurios.miner.desc.gather=mod2 gather: buffers output each second and queues it every %s seconds
 elinarcurios.miner.desc.settle=mod3 settle: calculates and queues output every %s seconds
 elinarcurios.miner.desc.interval=All plants take turns writing to AE. Busy transfers can span several ticks.
-elinarcurios.miner.desc.network=Place to join your wireless EU network; outputs via AE
+elinarcurios.miner.desc.network=Withdraw from storage or export to AE. Breaking refunds unused wireless EU.
 elinarcurios.miner.desc.chunk=Keeps its chunk loaded and recovers after a server restart
 
 # ---- StructureLib hologram projector item source (2026-10-26) ----
