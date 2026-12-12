@@ -33,6 +33,7 @@ import elinarcurios.item.ItemVirtualGoggles;
 import elinarcurios.item.ItemWirelessBattery;
 import elinarcurios.machine.ElinarChunkManager;
 import elinarcurios.machine.ElinarMachines;
+import elinarcurios.machine.MinerScheduler;
 import elinarcurios.meout.MEOutputFlushHandler;
 import elinarcurios.network.BagAppearancePacket;
 import elinarcurios.network.BagOverlayBuffPacket;
@@ -128,6 +129,10 @@ public class CommonProxy {
             // 综合采掘工厂的 1×1 世界锚：Forge 票据由本 mod 自己持久化 / 重启后恢复，
             // 不走 GTChunkManager（其默认配置下机器票据是“被动锚”，重启后会被丢弃）。
             ElinarChunkManager.init();
+            MinecraftForge.EVENT_BUS.register(MinerScheduler.INSTANCE);
+            FMLCommonHandler.instance()
+                .bus()
+                .register(MinerScheduler.INSTANCE);
         }
 
         // 天枢·恒温核心(反应堆隔板 + 冷却单元 + 热交换器三合一元件):只依赖 IC2 的

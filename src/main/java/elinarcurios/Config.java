@@ -48,6 +48,9 @@ public final class Config {
      */
     public static int infMinerFlushSeconds;
 
+    /** All mining plants share one AE export budget per server tick, in milliseconds. */
+    public static int infMinerAeBudgetMs;
+
     /**
      * 综合采掘工厂的默认产出模式（只对新放置的机器生效；已放置的机器按自身 NBT 里的
      * {@code miningMode}）。1 = 实时、2 = 汇集（默认）、3 = 结算，含义见
@@ -188,10 +191,17 @@ public final class Config {
             120,
             0,
             86400,
-            "Comprehensive Mining Plant: ore/fluid output is accumulated in the machine's internal buffer and "
-                + "dumped into the AE network every N seconds. 0 = real time (flush every second, the old "
-                + "behaviour), 86400 = once a day. Larger values mean fewer but bigger AE insertions; the buffer "
-                + "is saved to NBT, so nothing is lost on world save/reload. Requires a game restart to change.");
+            "Comprehensive Mining Plant: queue output for AE every N seconds in gather and settle modes. "
+                + "0 means every second, 86400 means once a day. Larger values mean fewer but bigger batches. "
+                + "Pending work and stock are saved to NBT. Requires a game restart to change.");
+        infMinerAeBudgetMs = config.getInt(
+            "infMinerAeBudgetMs",
+            Configuration.CATEGORY_GENERAL,
+            10,
+            1,
+            50,
+            "Shared AE export budget in milliseconds per server tick for all mining plants across all dimensions. "
+                + "Unfinished transfers resume in round-robin order. A single synchronous insertion can exceed the budget.");
         infMinerMode = config.getInt(
             "infMinerMode",
             Configuration.CATEGORY_GENERAL,

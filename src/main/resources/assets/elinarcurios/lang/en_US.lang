@@ -226,10 +226,10 @@ elinarcurios.miner.desc.power=32768 EU/t per parallel (LuV)
 elinarcurios.miner.desc.ore=Ore: 64 ores/s per parallel
 elinarcurios.miner.desc.fluid=Fluid: 1 weight/s per parallel
 elinarcurios.miner.desc.modes=Select an output mode in the parallel panel or with /Elinar setore mod1~3
-elinarcurios.miner.desc.realtime=mod1 realtime: sends output to AE every second
-elinarcurios.miner.desc.gather=mod2 gather: buffers output each second and sends it every %s seconds
-elinarcurios.miner.desc.settle=mod3 settle: calculates and sends output every %s seconds
-elinarcurios.miner.desc.interval=The output interval is set by infMinerFlushSeconds
+elinarcurios.miner.desc.realtime=mod1 realtime: queues output for AE every second
+elinarcurios.miner.desc.gather=mod2 gather: buffers output each second and queues it every %s seconds
+elinarcurios.miner.desc.settle=mod3 settle: calculates and queues output every %s seconds
+elinarcurios.miner.desc.interval=All plants take turns writing to AE. Busy transfers can span several ticks.
 elinarcurios.miner.desc.network=Place to join your wireless EU network; outputs via AE
 elinarcurios.miner.desc.chunk=Keeps its chunk loaded and recovers after a server restart
 

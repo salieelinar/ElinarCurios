@@ -16,6 +16,7 @@ import cpw.mods.fml.common.FMLLog;
 import elinarcurios.Config;
 import elinarcurios.machine.MTEComprehensiveMiningPlant;
 import elinarcurios.machine.MinerRegistry;
+import elinarcurios.machine.MinerScheduler;
 import elinarcurios.meout.MEOutputFlushHandler;
 import elinarcurios.util.DimensionNames;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -268,11 +269,11 @@ public class CommandElinar implements ICommand {
         int seconds = MTEComprehensiveMiningPlant.intervalSecondsFor(mode);
         switch (mode) {
             case MTEComprehensiveMiningPlant.MODE_REALTIME:
-                return "实时：每秒结算并倾倒进 AE";
+                return "实时：每秒结算并排队送入 AE";
             case MTEComprehensiveMiningPlant.MODE_SETTLE:
-                return "结算：每 " + seconds + " 秒结算一次并倾倒";
+                return "结算：每 " + seconds + " 秒结算一次并排队";
             default:
-                return "汇集：每 " + seconds + " 秒批量倾倒一次";
+                return "汇集：每 " + seconds + " 秒批量排队";
         }
     }
 
@@ -311,6 +312,7 @@ public class CommandElinar implements ICommand {
 
     /** 打印 ME 输出快刷的开关、hold 窗口和上一 tick 的命中情况（验收/排错用）。 */
     private void meFlushStatus(ICommandSender sender) {
+        send(sender, MinerScheduler.INSTANCE.status());
         send(sender, EnumChatFormatting.GOLD + "===== ME 输出快刷（玩家下单期间当 tick 刷产）=====");
         send(
             sender,

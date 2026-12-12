@@ -235,7 +235,10 @@ $env:GRADLE_USER_HOME = "D:\Agent\.gradle-home"
 | 和平图腾贴图 | `textures/blocks/peaceTotem{,.Top,.Base}.png` | 程序生成(PIL),三面贴图照抄卓越火炬布局,桩身深紫 |
 | `/Elinar` 命令 | `command/CommandElinar.java`（子命令/输出/边界检测） | infiore/setore/help,见 §5.27;维度中文名在 `util/DimensionNames.java` |
 | 采掘工厂并行立即生效 | `machine/MTEComprehensiveMiningPlant.applyConfiguredParallel()` | GUI 改并行仍是“下次启动生效”,命令才是立即生效 |
-| 采掘工厂 AE 倾倒频率 | `Config.infMinerFlushSeconds` + `MTEComprehensiveMiningPlant.shouldFlushToAe()` | 秒;0=实时,默认 120,最大 86400,改完重启 |
+| 采掘工厂矿表 | `machine/MiningResources.forWorld()` | 每个已加载的服务端世界一份，世界卸载时清理。切换并行只更新产率显示 |
+| 采掘工厂结算与存档 | `MinerProgress`、`MiningInventory` | 每个已扣电 tick 累加当时的两种并行，按资源 ID 保存余数。兼容旧 `settleSeconds` |
+| 采掘工厂 AE 排队间隔 | `Config.infMinerFlushSeconds`、`MinerProgress.flushDue()` | 默认 120 秒，0 按 1 秒处理，上限 86400 秒 |
+| 采掘工厂 AE 预算 | `Config.infMinerAeBudgetMs`、`MinerScheduler`、`MinerFlushQueue` | 服务器 tick 末尾跨维度轮转，默认共享 10 ms。用 `/Elinar meflush` 查看统计，离线测试见 `tools/MiningPlantCheck.java` |
 
 ---
 
@@ -606,6 +609,8 @@ MetaID 19083 不再注册 ⇒ 那些方块会打一行 `MetaID 19083 not loadabl
 - **未验证**：以上均为编译 + 代码走查结论，**尚未实机跑过**（2026-11-02 交付，等芷若实机）。
 
 ### 5.28 综合采掘工厂：AE 批量倾倒（2026-11-02，v1.2.29）
+
+> §5.28～5.30 记录历史实现。当前版本按扣电 tick 结算，所有模式共用 AE 队列。正常拆机时 GT 会先查询掉落物，`setItemNBT` 用库存副本结算并打包，`onBlockDestroyed` 取消排队并退电。不要在这两个回调中额外向 AE 发送库存。
 
 - **需求原话（芷若 2026-11-02）**：「现在有个性能上的问题，就是我在想能不能将综合采掘工厂改成矿石和流体先进机器缓存，然后每120秒倾倒一次进ae网络，并在配置文件内提供设置，最大为86400秒，最小为0秒（实时），默认为120秒」。
 - **配置**：`config\ElinarCurios.cfg` 的 `infMinerFlushSeconds`（默认 **120**，范围 **0~86400**；**0 = 实时**，即每秒倒一次的原行为）。改完要重启游戏（`Configuration` 只在启动时读一次）。机器 tooltip 会动态显示当前间隔。

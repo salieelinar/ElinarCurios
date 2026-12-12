@@ -159,6 +159,8 @@ public class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMiningPlan
         // 产出模式：只读同步值（当前档），点按钮时服务端改档后 notifyUpdate 同步回客户端。
         IntSyncValue mode = new IntSyncValue(multiblock::getMode, v -> {});
         syncManager.syncValue("infMinerMode", mode);
+        IntSyncValue interval = new IntSyncValue(multiblock::getIntervalSeconds, v -> {});
+        syncManager.syncValue("infMinerInterval", interval);
 
         return new ModularPanel("infMinerParallel").relative(parent)
             .rightRel(1)
@@ -209,7 +211,7 @@ public class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMiningPlan
                                 modeButton(syncManager, mode, MTEComprehensiveMiningPlant.MODE_ACCUMULATE, "mod2 汇集"))
                             .child(modeButton(syncManager, mode, MTEComprehensiveMiningPlant.MODE_SETTLE, "mod3 结算")))
                     .child(
-                        IKey.dynamic(() -> modeHint(mode.getIntValue()))
+                        IKey.dynamic(() -> modeHint(mode.getIntValue(), interval.getIntValue()))
                             .asWidget()
                             .marginTop(2))
                     .child(
@@ -241,16 +243,15 @@ public class InfMinerGui extends MTEMultiBlockBaseGui<MTEComprehensiveMiningPlan
             .overlay(IKey.dynamic(() -> (mode.getIntValue() == target ? "§a§l" : "§7") + label));
     }
 
-    /** 模式说明（按同步下来的当前档拼，间隔取静态配置，两端一致）。 */
-    private static String modeHint(int mode) {
-        int seconds = MTEComprehensiveMiningPlant.intervalSecondsFor(mode);
+    /** 间隔按服务端同步值显示。 */
+    private static String modeHint(int mode, int seconds) {
         switch (mode) {
             case MTEComprehensiveMiningPlant.MODE_REALTIME:
-                return "§7实时：每秒倾倒进 AE";
+                return "§7实时：每秒排队送入 AE";
             case MTEComprehensiveMiningPlant.MODE_SETTLE:
                 return "§7结算：每 " + seconds + " 秒结算一次";
             default:
-                return "§7汇集：每 " + seconds + " 秒倾倒一次";
+                return "§7汇集：每 " + seconds + " 秒排队送入 AE";
         }
     }
 }
