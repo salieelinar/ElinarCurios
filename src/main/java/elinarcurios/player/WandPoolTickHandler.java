@@ -3,6 +3,7 @@ package elinarcurios.player;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -10,7 +11,6 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
-import elinarcurios.util.WandPoolConstants;
 import thaumcraft.api.aspects.Aspect;
 
 /**
@@ -18,12 +18,9 @@ import thaumcraft.api.aspects.Aspect;
  * full pool when the owner logs in.
  *
  * <p>
- * Also runs the crucible-style decomposition: every server tick, for every online player, one random
- * <b>compound</b> aspect in that player's pool is removed (1 displayed point = 100 raw) and
- * <b>every</b> component of that aspect is added (1 displayed point each). No wand/inventory check:
- * being online is the only condition, so a compound-heavy pool drains quickly. Primals are never
- * selected (the crucible's random re-pick + spill is skipped). Compound aspects are the late-game
- * pool content, so 1 -> all components is intentionally generous.
+ * Every 101 ticks, split up to one point of a random compound into the same amount of each
+ * component. Components that are themselves compounds can be picked on later ticks, down to
+ * the last hundredth of a point. Primals are never selected.
  *
  * <p>
  * Registered from {@code ThaumcraftCompat#init} only when Thaumcraft is loaded: this class references
@@ -44,7 +41,7 @@ public final class WandPoolTickHandler {
         if (event.player.worldObj == null || event.player.worldObj.isRemote) return;
         final EntityPlayerMP player = (EntityPlayerMP) event.player;
 
-        if (player.ticksExisted % DECOMPOSE_INTERVAL == 0) decompose(player);
+        if (player.ticksExisted % DECOMPOSE_INTERVAL == 0) decompose(player.getUniqueID(), player.worldObj.rand);
         WandPool.flush(player);
     }
 
@@ -63,32 +60,22 @@ public final class WandPoolTickHandler {
      * UUID is the player's UUID, so the pool keeps converting even if the wand sits in a container
      * or machine while the player is online.
      */
-    private static void decompose(final EntityPlayerMP player) {
-        final UUID owner = player.getUniqueID();
+    static void decompose(final UUID owner, final Random random) {
         final Map<String, Long> pool = WandPool.poolFor(owner);
         final List<Aspect> compounds = new ArrayList<Aspect>();
-        for (final Aspect aspect : Aspect.aspects.values()) {
-            if (aspect.isPrimal()) continue; // never pick the six primals
-            final Long value = pool.get(aspect.getTag());
-            if (value != null && value > 0L) compounds.add(aspect);
+        for (final String tag : pool.keySet()) {
+            final Aspect aspect = Aspect.getAspect(tag);
+            if (aspect != null && !aspect.isPrimal()) compounds.add(aspect);
         }
         if (compounds.isEmpty()) return;
 
-        final Aspect chosen = compounds.get(player.worldObj.rand.nextInt(compounds.size()));
-        final long current = WandPool.getForOwner(owner, chosen);
-        if (current < RAW_PER_POINT) return;
-
-        // 1 displayed point (100 raw) of the compound -> 1 displayed point (100 raw) of EVERY
-        // component. The crucible itself works in displayed aspect units.
-        WandPool.setForOwner(owner, chosen, current - RAW_PER_POINT);
-        final Aspect[] components = chosen.getComponents();
-        if (components != null) {
-            for (final Aspect component : components) {
-                final long value = WandPool.getForOwner(owner, component);
-                if (value <= WandPoolConstants.CAPACITY - RAW_PER_POINT) {
-                    WandPool.setForOwner(owner, component, value + RAW_PER_POINT);
-                }
-            }
+        final Aspect chosen = compounds.get(random.nextInt(compounds.size()));
+        final long current = pool.get(chosen.getTag());
+        final long amount = Math.min(current, RAW_PER_POINT);
+        WandPool.setForOwner(owner, chosen, current - amount);
+        for (final Aspect component : chosen.getComponents()) {
+            // WandPoolData clamps each deposit to capacity and removes zero balances.
+            WandPool.setForOwner(owner, component, WandPool.getForOwner(owner, component) + amount);
         }
     }
 }

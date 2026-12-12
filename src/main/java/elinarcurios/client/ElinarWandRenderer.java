@@ -1,6 +1,8 @@
 package elinarcurios.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -17,12 +19,13 @@ import thaumcraft.client.lib.UtilsFX;
 import thaumcraft.common.items.wands.ItemWandCasting;
 
 /**
- * Replaces TC's ItemWandRenderer for the Celestial Wand only. Same hand/inventory
- * transforms; the longer rod and 15% wider solid caps come from
- * {@link ModelElinarWand}.
+ * Positions the long Celestial Wand and pivots casting animations around its grip.
  */
 public final class ElinarWandRenderer implements IItemRenderer {
 
+    // Two thirds of the extra length goes above the grip, one third below it.
+    private static final float GRIP = 24 / 16F;
+    private static final float ICON_SCALE = 1.875F / ModelElinarWand.LENGTH;
     private final ModelElinarWand model = new ModelElinarWand();
 
     @Override
@@ -51,26 +54,22 @@ public final class ElinarWandRenderer implements IItemRenderer {
         }
 
         GL11.glPushMatrix();
-        if (type != ItemRenderType.INVENTORY) {
-            if (type == ItemRenderType.ENTITY) {
-                GL11.glTranslated(0.0D, 1.0D, 0.0D);
-            } else {
-                GL11.glTranslated(0.5D, 1.5D, 0.5D);
-                if (type == ItemRenderType.EQUIPPED_FIRST_PERSON) {
-                    GL11.glScaled(1.0D, 1.1D, 1.0D);
-                }
-            }
+        if (type == ItemRenderType.INVENTORY || (type == ItemRenderType.ENTITY && RenderItem.renderInFrame)) {
+            if (type == ItemRenderType.INVENTORY) GL11.glRotatef(66.0F, 0.0F, 0.0F, 1.0F);
+            GL11.glScalef(ICON_SCALE, ICON_SCALE, ICON_SCALE);
+            GL11.glTranslatef(0, ModelElinarWand.CENTER, 0);
+        } else if (type == ItemRenderType.ENTITY) {
+            GL11.glTranslatef(0, ModelElinarWand.CENTER + ModelElinarWand.LENGTH / 2, 0);
         } else {
-            GL11.glRotatef(66.0F, 0.0F, 0.0F, 1.0F);
-            GL11.glTranslated(0.0D, 0.6D, 0.0D);
+            GL11.glTranslatef(0.5F, 0.5F, 0.5F);
+            if (type == ItemRenderType.EQUIPPED_FIRST_PERSON) GL11.glScalef(1, 1.1F, 1);
         }
 
         GL11.glRotatef(180.0F, 1.0F, 0.0F, 0.0F);
-        if (wielder != null && wielder instanceof EntityPlayer && ((EntityPlayer) wielder).getItemInUse() != null) {
+        if (wielder instanceof EntityPlayer && ((EntityPlayer) wielder).getItemInUse() != null) {
             float t = ((EntityPlayer) wielder).getItemInUseDuration() + pt;
             if (t > 3.0F) t = 3.0F;
 
-            GL11.glTranslated(0.0D, 1.0D, 0.0D);
             if (type != ItemRenderType.EQUIPPED_FIRST_PERSON) {
                 GL11.glRotatef(33.0F, 0.0F, 0.0F, 1.0F);
             } else {
@@ -94,13 +93,22 @@ public final class ElinarWandRenderer implements IItemRenderer {
                 wave = MathHelper.sin((((EntityPlayer) wielder).getItemInUseDuration() + pt) / 15.0F) * 10.0F;
                 GL11.glRotatef(wave, 1.0F, 0.0F, 0.0F);
             }
-            GL11.glTranslated(0.0D, -1.0D, 0.0D);
         }
+        if (type == ItemRenderType.EQUIPPED || type == ItemRenderType.EQUIPPED_FIRST_PERSON)
+            GL11.glTranslatef(0, -GRIP, 0);
 
-        GL11.glEnable(3042);
-        GL11.glBlendFunc(770, 771);
-        this.model.render(item);
-        GL11.glDisable(3042);
-        GL11.glPopMatrix();
+        final float lightX = OpenGlHelper.lastBrightnessX;
+        final float lightY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushAttrib(GL11.GL_CURRENT_BIT | GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        try {
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glColor4f(1, 1, 1, 1);
+            this.model.render(item, pt);
+        } finally {
+            GL11.glPopAttrib();
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
+            GL11.glPopMatrix();
+        }
     }
 }
