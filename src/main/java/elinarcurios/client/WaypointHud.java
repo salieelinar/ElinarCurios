@@ -72,6 +72,12 @@ public final class WaypointHud {
     private double originX, originY, originZ;
     private boolean eatLeftRelease, eatRightRelease;
 
+    public static boolean dismissOnEscape() {
+        if (INSTANCE.phase == Phase.IDLE) return false;
+        INSTANCE.resetView();
+        return true;
+    }
+
     private void resetView() {
         phase = Phase.IDLE;
         target = null;
