@@ -4,15 +4,14 @@ import static elinarcurios.gui.MinerDisplay.*;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.entity.RenderItem;
-import net.minecraft.client.renderer.texture.TextureMap;
-import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fluids.FluidStack;
 
 import org.lwjgl.opengl.GL11;
+
+import com.cleanroommc.modularui.drawable.GuiDraw;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -31,7 +30,6 @@ final class MinerRenderer {
     private static final int WHITE = 0xEEF7FF, STEEL = 0xA8C2D9, GOLD = 0xFFCD77, ICE = 0x65DEFA, GREEN = 0x6DE9BA;
     private static final String GLYPHS = "0123456789.,:kMGTPE%/+|-<";
     private final Minecraft mc = Minecraft.getMinecraft();
-    private final RenderItem items = new RenderItem();
     private final Tessellator t = Tessellator.instance;
 
     void draw(Board b, int w, int h, int mx, int my) {
@@ -78,6 +76,7 @@ final class MinerRenderer {
             if (detail != null) {
                 int accent = detail.isFluid() ? ICE : GOLD;
                 rect(481, 1054, 4, 79, accent, 255);
+                if (detail.isFluid()) rect(504, 1061, 66, 66, STEEL, 215);
                 num(
                     detail.rate > 0 && detail.rate < 1 ? "<1" : b.numbers.number(Math.round(detail.rate)),
                     795,
@@ -90,7 +89,7 @@ final class MinerRenderer {
                 num(b.numbers.number((long) Math.floor(detail.rate * d.seconds)), 1486, 1111, 29, 282, 0, WHITE);
             }
             t.draw();
-            drawIcons(b, detail);
+            drawIcons(b, detail, w / (float) W);
             begin();
             for (int side = 0; side < 2; side++) {
                 Pool pool = b.pages[b.page][side];
@@ -133,6 +132,7 @@ final class MinerRenderer {
             boolean hit = pool.entries.get(pool.row * 9 + k) == detail;
             if (hit) rect(x, y, 65, 65, accent, 255);
             rect(x + 2, y + 2, 61, 61, hit ? side == 0 ? 0x564128 : 0x154259 : 0x192F45, 255);
+            if (side == 1) rect(x + 9, y + 1, 46, 46, hit ? ICE : STEEL, 205);
         }
         if (rows(n) == 0) return;
         int x = LEFT[side] + 602;
@@ -194,48 +194,76 @@ final class MinerRenderer {
         text("每批预估 · " + unit, 1486, 1073, 19, 275, STEEL);
     }
 
-    private void drawIcons(Board b, Entry detail) {
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        RenderHelper.enableGUIStandardItemLighting();
-        for (int i = 0; i < 2; i++) {
-            Pool pool = b.pages[b.page][i];
-            for (int k = 0; k < 81 && pool.row * 9 + k < pool.entries.size(); k++) {
-                icon(pool.entries.get(pool.row * 9 + k), LEFT[i] + k % 9 * PITCH + 11, TOP + k / 9 * PITCH + 3, 42);
+    private void drawIcons(Board b, Entry detail, float boardScale) {
+        float lightX = OpenGlHelper.lastBrightnessX;
+        float lightY = OpenGlHelper.lastBrightnessY;
+        GL11.glPushMatrix();
+        try {
+            // The board scales X/Y only. Restore a uniform model view before positioning the two GUI lights.
+            GL11.glScalef(1, 1, boardScale);
+            GL11.glEnable(GL11.GL_NORMALIZE);
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+            for (int i = 0; i < 2; i++) {
+                Pool pool = b.pages[b.page][i];
+                for (int k = 0; k < 81 && pool.row * 9 + k < pool.entries.size(); k++) {
+                    icon(pool.entries.get(pool.row * 9 + k), LEFT[i] + k % 9 * PITCH + 11, TOP + k / 9 * PITCH + 3, 42);
+                }
             }
+            if (detail != null) icon(detail, 506, 1063, 62);
+        } finally {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
+            GL11.glPopMatrix();
         }
-        if (detail != null) icon(detail, 506, 1063, 62);
-        RenderHelper.disableStandardItemLighting();
     }
 
     private void icon(Entry e, int x, int y, int size) {
         GL11.glColor4f(1, 1, 1, 1);
-        if (!e.isFluid()) {
-            if (e.icon == null) return;
-            GL11.glPushMatrix();
-            try {
-                GL11.glTranslatef(x, y, 0);
-                GL11.glScalef(size / 16f, size / 16f, 1);
-                items.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), e.icon, 0, 0);
-            } finally {
-                GL11.glPopMatrix();
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y, 0);
+            float scale = size / 16f;
+            GL11.glScalef(scale, scale, scale);
+            if (e.isFluid()) {
+                // Match a ModularUI tank: stack-aware tint, animated still texture and missing-icon fallback.
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                GuiDraw.drawFluidTexture(new FluidStack(e.fluid, 1000), 0, 0, 16, 16, 0);
+                oilMark(e.fluid.getName());
+            } else if (e.icon != null) {
+                // Sets up lighting, depth and GL_RESCALE_NORMAL for each stack, including after fluid draws.
+                GuiDraw.drawItem(e.icon, 0, 0, 16, 16, 0);
             }
-            return;
+        } finally {
+            GL11.glPopMatrix();
         }
-        IIcon icon = e.fluid.getIcon();
-        if (icon == null) icon = e.fluid.getStillIcon();
-        if (icon == null) return;
-        GL11.glDisable(GL11.GL_LIGHTING);
-        mc.getTextureManager()
-            .bindTexture(TextureMap.locationBlocksTexture);
-        t.startDrawingQuads();
-        t.setColorOpaque_I(e.fluid.getColor());
-        t.addVertexWithUV(x, y + size, 1, icon.getMinU(), icon.getMaxV());
-        t.addVertexWithUV(x + size, y + size, 1, icon.getMaxU(), icon.getMaxV());
-        t.addVertexWithUV(x + size, y, 1, icon.getMaxU(), icon.getMinV());
-        t.addVertexWithUV(x, y, 1, icon.getMinU(), icon.getMinV());
-        t.draw();
-        GL11.glEnable(GL11.GL_LIGHTING);
+    }
+
+    // GT's three oil sprites are solid black. Leave their texture and tint intact and label the grade.
+    private void oilMark(String name) {
+        String mark;
+        int color;
+        switch (name) {
+            case "liquid_heavy_oil":
+                mark = "重";
+                color = 0xC6ACFF;
+                break;
+            case "liquid_light_oil":
+                mark = "轻";
+                color = GOLD;
+                break;
+            case "liquid_medium_oil":
+                mark = "中";
+                color = GREEN;
+                break;
+            case "oil":
+                mark = "油";
+                color = ICE;
+                break;
+            default:
+                return;
+        }
+        FontRenderer font = mc.fontRenderer;
+        font.drawStringWithShadow(mark, (16 - font.getStringWidth(mark)) / 2, 4, color);
     }
 
     private void text(String value, int x, int y, int size, int limit, int color) {
