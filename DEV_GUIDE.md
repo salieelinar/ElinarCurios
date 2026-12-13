@@ -8,7 +8,7 @@
 
 正式版 **v1.0.3**（2026-12-12）对应 `main` 上的同名标签。`ElinarCurios-v1.0.3.jar` 兼容 GTNH 2.9.0 和 2.9.2。可选客户端资源包为 `ElinarCurios-HD-Wearables.zip`。
 
-后续开发在 `dev` 分支上进行，版本基线为 **v1.0.4**。开发包版本使用 `v1.0.4-dev-<12 位提交 SHA>`。已发布的开发包可在[固定预发布页](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)下载，构建和发布请求见[开发版发布说明](.github/dev-build.md)。
+开发以 `origin/dev` 为基线。当前开发版本从 [DEV_BUILD_REQUEST.txt](DEV_BUILD_REQUEST.txt) 读取，包名包含提交 SHA 的前 12 位。已发布开发包见[固定预发布页](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)，操作见[开发版发布说明](.github/dev-build.md)和[维护约定](AGENTS.md)。
 
 变更记录不再手写在本文档里：一个 tag 对应一组提交，`git log v<旧版本>..v<新版本> --oneline` 就是这一版的更新日志。
 
@@ -26,7 +26,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `D:\Agent\GTNH\ElinarCurios\` | **本项目(工作区)** |
+| `git rev-parse --show-toplevel` | 当前项目根目录。先确认远端为 `salieelinar/ElinarCurios`，再核对 `origin/dev` |
 | `D:\Agent\GTNH\FullPack\` | **GTNH 全部源码快照**(326 个仓库,参考素材都在这) |
 | `F:\AI\toolchain\` | 本机构建工具链(JDK 25、Gradle 9.4.0、dl.js 下载器;JDK 在 `java\` 子目录,GTNH 依赖在 `minecraft\gtnh\`) |
 | `dist\ElinarCurios-*.jar` | 最终可玩产物(复制进整合包 mods 即可) |
@@ -130,7 +130,7 @@ src/main/resources/
 |---|---|
 | JDK 25(Microsoft OpenJDK 25.0.4 LTS) | `F:\AI\toolchain\java\jdk25\jdk-25.0.4+7` |
 | JDK 17(Temurin 17.0.20,仅兼容遗留) | `F:\AI\toolchain\java\jdk17\jdk-17.0.20+8` |
-| JDK 8(Temurin 8u442,**不再需要**,历史参考) | `F:\AI\toolchain\java\jdk8\jdk8u442-b06` |
+| JDK 8(Temurin 8u442，Java 8 编译工具链) | `F:\AI\toolchain\java\jdk8\jdk8u442-b06` |
 | Gradle | wrapper 9.4.0(见下"网络特殊性"的预置方法) |
 | 构建插件 | `gtnhsettingsconvention 2.0.29` + `gtnhconvention` + RetroFuturaGradle 2.0.2(构建时从 GTNH maven 拉取) |
 
@@ -140,53 +140,37 @@ src/main/resources/
 > - 约定插件 2.0.29 本身要求运行 JVM ≥ 25,用旧 JDK 跑会直接报 "requires at least JVM runtime version 25";
 > - `enableModernJavaSyntax` 保持 `false`(纯 Java 8 语法);如想用新语法可选 `jabel`(语法级,字节码仍 8)。
 
-### 3.2 标准构建命令(在项目根目录执行)
+### 3.2 开发包构建
 
-v1.0.4-dev 默认使用 GTNH 2.9.2 正式版依赖。Python 3.11+ 读取 `tools/dev-build-dependencies.tsv`，从官方服务器包中提取运行时 JAR，逐一校验 SHA-256。默认目录为 `.gradle/gtnh-build-libs`，可用 `GTNH_BUILD_LIBS` 覆盖。已有服务器包时可给下载脚本加 `--pack <zip路径>`。
+使用 Python 3.11+、Gradle 守护进程 JDK 25 和编译工具链 JDK 8。构建脚本按 `tools/dev-build-dependencies.tsv` 下载和校验 GTNH 2.9.2 依赖。默认缓存目录为 `.gradle/gtnh-build-libs`，可用 `GTNH_BUILD_LIBS` 覆盖。已有服务器包时先执行 `python tools/dev-build-dependencies.py --pack <zip路径>`。
 
 ```powershell
-$env:JAVA_HOME = "F:\AI\toolchain\java\jdk25\jdk-25.0.4+7"
-$env:VERSION = "v1.0.4-dev-$((git rev-parse --short=12 HEAD))"
-python tools/dev-build-dependencies.py
-.\gradlew.bat build --no-daemon --console=plain
+# 主工作区 dev，先核对目录、分支、未提交改动和远端
+git status -sb
+git fetch --no-tags origin
+git merge --ff-only origin/dev
 
-# 仅验证兼容性，保留上一步的 2.9.2 可玩包
+# 完成开发、测试、检查差异并提交之后
+python tools/dev_build.py check
+python tools/dev_build.py build
+```
+
+工作中可单独运行 `.\gradlew.bat compileJava` 或 `.\gradlew.bat spotlessCheck`。格式修复后先复查差异再提交。需要指定本机工具链时，可在同一 PowerShell 会话中设置 `JAVA_HOME` 和 `GRADLE_USER_HOME`，确保 Gradle 能找到两个 JDK。
+
+### 3.3 版本和交付校验
+
+开发包使用 `vX.Y.Z-dev-<12 位提交 SHA>`。无需设置 `VERSION`，旧会话残留时可执行 `Remove-Item Env:VERSION -ErrorAction SilentlyContinue`。打包会拒绝落后的分支、不干净的工作区、版本回退及错误的版本覆盖。仅交付构建命令输出的 `dist/ElinarCurios-<版本>.jar`。可选高清包位于 `build/distributions/ElinarCurios-HD-Wearables.zip`。
+
+兼容性检查使用 GTNH 2.9.0 依赖编译，保留上一步的 2.9.2 可玩包。
+
+```powershell
+$version = python tools/dev_build.py check
 python tools/dev-build-dependencies.py --gtnh 2.9.0
 .\gradlew.bat compileJava "-PgtnhVersion=2.9.0" --no-daemon --console=plain
-python tools/check-beam-compat.py "build/libs/ElinarCurios-$env:VERSION.jar"
+python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 ```
 
-- Gradle 守护进程使用 JDK 25，Java 编译工具链使用 JDK 8。
-- 如格式检查失败，先运行 `spotlessApply` 再构建。
-- 产物:`build\libs\ElinarCurios-v<版本>.jar`(reobf,可玩版);
-- 复制到 `dist\` 即为交付物;
-- 显示名带空格时（如 `v1.0.0 c7`）：构建前加 `$env:VERSION = "v1.0.0 c7"`，tag 仍用无空格的 `v1.0.0c7`。
-- 本地构建开发包时，先提交改动，再设置 `$env:VERSION = "v1.0.4-dev-$((git rev-parse --short=12 HEAD))"`。
-- 构建正式版时，在相应标签上将 `VERSION` 设为标签全名，例如 `v1.0.2`。发布前核对 JAR 文件名与包内 `mcmod.info` 版本一致。
-
-#### 3.2.1 受限环境(DSH sandbox,workspace-write)下构建(2026-09-22 实测可用)
-
-sandbox 不允许写工作区之外的 `C:\Users\78296\.gradle`,而 `gradlew` 必须写它的 home(锁文件/缓存)→ 已把整个 Gradle 首页复制到 **`D:\Agent\.gradle-home`**(945 MB,已进 `.gitignore`),改用它构建:
-
-```powershell
-$env:JAVA_HOME = "F:\AI\toolchain\java\jdk25\jdk-25.0.4+7"
-$env:GRADLE_USER_HOME = "D:\Agent\.gradle-home"
-.\gradlew.bat spotlessApply build --no-daemon --console=plain
-```
-
-- 该 home 下的 `gradle.properties` 已写死两条:①`org.gradle.java.installations.paths` 指向本机 `java\jdk8|jdk17|jdk25`;②`org.gradle.vfs.watch=false`(sandbox 拒绝文件监视线程,报 `Couldn't open current thread, error = 5`);
-- **JDK 8 工具链是 `compileApiJava` 必需的**(RFG 用 Java 8 出 1.7.10 字节码)。不指路的话 Gradle 会尝试从 foojay/GitHub provision 一个 JDK 8 并**超时失败**(`Cannot find a Java installation ... languageVersion=8`);
-- **不要加 `--offline`**:`gtnhconvention` 插件要用 Blowdryer 拉共享配置(spotless 等),离线会以 `SocketTimeoutException: timeout` 挂在「applying plugin」阶段;
-- 命令行里写 `-Dorg.gradle.vfs.watch=false` 会被 gradlew 当成 task 名(PowerShell 拆参报 `Task '.gradle.vfs.watch=false' not found`),只能写进 `gradle.properties`;
-- 首次编译约 30 秒~1 分钟,之后增量 10 秒左右。
-
-### 3.3 版本号机制(重要)
-
-- 版本号由 **git describe** 生成(如 `v1.0.0-master.7+9f3a469bf9`);
-- 工作区有未提交改动时版本带 `-dirty` 后缀;
-- **改代码后记得 `git add -A && git commit`,再构建**才能得到干净版本;
-- 大版本升级:打新 tag(如 `git tag v1.1.0`)。
-- 项目当前 tag:`v1.0.0c`(附注 tag;`v1.0.0` 是轻量 tag,`v1.0.0b`/`v1.0.0c` 为附注)。
+构建正式版时在干净的正式标签提交上，将 `VERSION` 设为该标签全名，再单独执行 Gradle 构建并核对包内版本。开发包与正式版分开处理。
 
 ### 3.4 本机网络特殊性(构建/下载必读)
 

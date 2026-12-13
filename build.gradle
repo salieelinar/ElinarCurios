@@ -13,3 +13,20 @@ def hdWearablesPack = tasks.register('hdWearablesPack', Zip) {
 tasks.named('assemble') {
     dependsOn hdWearablesPack
 }
+
+// A local compile or IDE sync may use an unfinished tree. A playable JAR must be reproducible.
+gradle.taskGraph.whenReady { graph ->
+    if (graph.hasTask(':jar') || graph.hasTask(':reobfJar')) {
+        if (providers.gradleProperty('gtnhVersion').getOrElse('2.9.2') != '2.9.2') {
+            throw new GradleException('Use compileJava for compatibility tests. Package with GTNH 2.9.2.')
+        }
+        def python = System.getenv('ELINAR_PYTHON') ?: (File.separator == '\\' ? 'python' : 'python3')
+        def result = providers.exec {
+            commandLine python, 'tools/dev_build.py', 'guard'
+            ignoreExitValue = true
+        }
+        if (result.result.get().exitValue != 0) {
+            throw new GradleException(result.standardError.asText.get().trim())
+        }
+    }
+}

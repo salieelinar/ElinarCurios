@@ -11,7 +11,7 @@
 ## 下载与安装
 
 - **稳定版**：[GitHub Releases](https://github.com/salieelinar/ElinarCurios/releases/latest)
-- **开发版（Dev Build）**：[最新开发构建](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)（随 `dev` 分支更新，仅供测试）
+- **开发版（Dev Build）**：[最新开发构建](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)（由 `dev` 分支按发布请求更新，仅供测试）
 
 将 `ElinarCurios-<版本>.jar` 放入整合包的 `mods` 目录即可。
 
@@ -146,13 +146,13 @@
 
 ## 构建与许可
 
-构建需要 JDK 25 运行 Gradle（产物仍是 Java 8 字节码）：
+构建开发版需要 Git、Python 3.11+、JDK 25 和 JDK 8。请在包含最新 `origin/dev` 的干净工作区运行以下命令。
 
-```bash
-gradlew.bat spotlessApply build
+```sh
+python tools/dev_build.py build
 ```
 
-构建产物在 `build/libs/ElinarCurios-<版本>.jar`。
+验证通过的可玩包位于 `dist/ElinarCurios-<版本>.jar`。详见[构建指南](DEV_GUIDE.md)和[开发版发布说明](.github/dev-build.md)。
 
 - 无限箱存储核心改编自 Avaritiaddons（MPL-2.0）
 - 穿戴系统改编自 AdventureBackpack2（LGPL-3.0）
