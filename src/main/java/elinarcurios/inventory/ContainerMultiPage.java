@@ -29,6 +29,9 @@ public abstract class ContainerMultiPage extends Container {
 
     private final int heldHotbarSlot;
     private Short pendingTransaction;
+    private ItemStack lastDeposit;
+    private int lastDepositSlot;
+    private int lastDepositPage;
 
     public void rejectTransaction(short id) {
         pendingTransaction = id;
@@ -143,6 +146,33 @@ public abstract class ContainerMultiPage extends Container {
     @Override
     public boolean canInteractWith(final EntityPlayer entityPlayer) {
         return getStorageInventory().isUseableByPlayer(entityPlayer);
+    }
+
+    /**
+     * Server-only empty-cursor Shift deposits. The first click may have emptied the source before the
+     * second arrives. Remember the stack actually transferred, including its damage and NBT, in this window.
+     */
+    public void quickDeposit(final EntityPlayer player, final int slot, final boolean matching) {
+        final ItemStack previous = lastDeposit;
+        lastDeposit = null;
+        if (slot < PLAYER_SLOT_START || slot >= PLAYER_SLOT_END || slot == lockedContainerSlot()) return;
+        if (!matching) {
+            final ItemStack stack = getSlot(slot).getStack();
+            if (stack == null || stack.stackSize <= 0 || !storageInventory.isItemValidForSlot(0, stack)) return;
+            lastDeposit = transferStackInSlot(player, slot);
+            lastDepositSlot = slot;
+            lastDepositPage = getCurrentPage();
+            return;
+        }
+        if (previous == null || slot != lastDepositSlot || getCurrentPage() != lastDepositPage) return;
+        for (int i = PLAYER_SLOT_START; i < PLAYER_SLOT_END; i++) {
+            final ItemStack stack = getSlot(i).getStack();
+            if (stack != null && stack.stackSize > 0
+                && previous.isItemEqual(stack)
+                && ItemStack.areItemStackTagsEqual(previous, stack)) {
+                transferStackInSlot(player, i);
+            }
+        }
     }
 
     @Override

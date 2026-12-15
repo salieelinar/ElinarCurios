@@ -53,6 +53,7 @@ import elinarcurios.network.InfiniteBagSyncAllSlots;
 import elinarcurios.network.LunchBoxEatSync;
 import elinarcurios.network.OpenBagPacket;
 import elinarcurios.network.OpenLunchBoxPacket;
+import elinarcurios.network.QuickDepositPacket;
 import elinarcurios.network.RequestCurrentPagePacket;
 import elinarcurios.network.RequestWornBagPacket;
 import elinarcurios.network.SetBagSettingPacket;
@@ -283,6 +284,7 @@ public class CommonProxy {
         net.registerMessage(BagAppearancePacket.Handler.class, BagAppearancePacket.class, ids[0]++, Side.CLIENT);
         net.registerMessage(WaypointPacket.Handler.class, WaypointPacket.class, ids[0]++, Side.SERVER);
         net.registerMessage(WaypointPacket.Receiver.class, WaypointPacket.Reply.class, ids[0]++, Side.CLIENT);
+        net.registerMessage(QuickDepositPacket.class, QuickDepositPacket.Message.class, ids[0]++, Side.SERVER);
         FMLCommonHandler.instance()
             .bus()
             .register(new WaypointServer());

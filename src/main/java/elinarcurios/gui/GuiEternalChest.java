@@ -47,6 +47,7 @@ public class GuiEternalChest extends GuiContainer {
 
     private static final RenderItemInfinity renderItemInfinity = new RenderItemInfinity();
 
+    private final QuickDeposit quickDeposit = new QuickDeposit(inventorySlots, this::getSlotAtPosition);
     private Slot clickedSlot;
     private boolean isRightMouseClick;
     private GuiButton selectedButton;
@@ -90,6 +91,7 @@ public class GuiEternalChest extends GuiContainer {
     @Override
     public void initGui() {
         super.initGui();
+        quickDeposit.reset();
         buttonList.clear();
         // Page tabs: 12 compact square buttons right of the title, current page highlighted.
         final int titleWidth = fontRendererObj.getStringWidth(I18n.format(getContainerTitleKey()));
@@ -399,6 +401,11 @@ public class GuiEternalChest extends GuiContainer {
         }
         boolean flag = p_73864_3_ == mc.gameSettings.keyBindPickBlock.getKeyCode() + 100;
         Slot slot = getSlotAtPosition(p_73864_1_, p_73864_2_);
+        if (quickDeposit.press(slot, p_73864_1_, p_73864_2_, p_73864_3_)) {
+            field_146997_J = 0L;
+            field_146993_M = false;
+            return;
+        }
         long l = Minecraft.getSystemTime();
         field_146993_M = field_146998_K == slot && l - field_146997_J < 250L && field_146992_L == p_73864_3_;
         field_146995_H = false;
@@ -473,6 +480,7 @@ public class GuiEternalChest extends GuiContainer {
     @SuppressWarnings("unchecked")
     @Override
     protected void mouseClickMove(int p_146273_1_, int p_146273_2_, int p_146273_3_, long p_146273_4_) {
+        if (quickDeposit.move(p_146273_1_, p_146273_2_, p_146273_3_)) return;
         Slot slot = getSlotAtPosition(p_146273_1_, p_146273_2_);
         ItemStack itemstack = mc.thePlayer.inventory.getItemStack();
 
@@ -535,6 +543,7 @@ public class GuiEternalChest extends GuiContainer {
             selectedButton.mouseReleased(p_146286_1_, p_146286_2_);
             selectedButton = null;
         }
+        if (quickDeposit.release(p_146286_1_, p_146286_2_, p_146286_3_)) return;
         Slot slot = getSlotAtPosition(p_146286_1_, p_146286_2_);
         int l = guiLeft;
         int i1 = guiTop;
