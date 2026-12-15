@@ -6,7 +6,7 @@
 
 ## 当前版本
 
-正式版 **v1.0.3**（2026-12-12）对应 `main` 上的同名标签。`ElinarCurios-v1.0.3.jar` 兼容 GTNH 2.9.0 和 2.9.2。可选客户端资源包为 `ElinarCurios-HD-Wearables.zip`。
+正式版 **v1.0.3**（2026-12-12）对应 `main` 上的同名标签。`ElinarCurios-v1.0.3.jar` 兼容 GTNH 2.9.0 和 2.9.2。
 
 开发以 `origin/dev` 为基线。当前开发版本从 [DEV_BUILD_REQUEST.txt](DEV_BUILD_REQUEST.txt) 读取，包名包含提交 SHA 的前 12 位。已发布开发包见[固定预发布页](https://github.com/salieelinar/ElinarCurios/releases/tag/dev-build)，操作见[开发版发布说明](.github/dev-build.md)和[维护约定](AGENTS.md)。
 
@@ -236,7 +236,8 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 
 外观设置在额外配置第五页，按背包保存在 `settings` 下。ID 31–34 依次是 `showBackpack`、`catModel`、`catPaws`、`catHelmet`。仅当四个护甲槽穿齐对应的 `latex_cat_suit_*` 物品时才使用新外观。追踪玩家通过 `BagAppearancePacket` 获取一个字节的公开外观标志，详见 `CatAppearance`。护甲本身仍由原版同步。
 
-泳装和星海的网格与色板均随 JAR 发布。模型修改后用 Python 3 和 NumPy 运行 `python tools/export-fantasy-cat.py`，从本机设计目录的两个 GLB 重新生成 `models/fantasy_cat/*.mesh.gz` 和 `textures/models/fantasy_cat.png`。提交这些运行时资源即可，正常构建不依赖设计原稿或外置资源包。
+泳装和星海的网格与色板均随 JAR 发布。模型修改后用 Python 3 和 NumPy 运行 `python tools/export-fantasy-cat.py`，从本机设计目录的两个 GLB 重新生成 `models/fantasy_cat/*.mesh.gz` 和 `textures/models/fantasy_cat.png`。提交这些运行时资源即可，正常构建不依赖设计原稿。
+
 ```
 elinarcurios (compound)
 ├── pages: {
