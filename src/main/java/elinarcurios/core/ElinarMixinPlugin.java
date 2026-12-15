@@ -19,6 +19,7 @@ public final class ElinarMixinPlugin implements IMixinConfigPlugin {
             if (!hasClass("thaumcraft.common.Thaumcraft")) return false;
         }
         if (targetClassName.startsWith("forestry.") || targetClassName.startsWith("galaxyspace.")
+            || targetClassName.startsWith("micdoodle8.mods.galacticraft.")
             || targetClassName.startsWith("yalter.mousetweaks.")
             || targetClassName.startsWith("com.brandon3055.")
             || targetClassName.startsWith("mcp.mobius.")
