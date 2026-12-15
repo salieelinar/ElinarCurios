@@ -10,25 +10,25 @@ import io.netty.buffer.ByteBuf;
 public final class BagAppearancePacket implements IMessage {
 
     private int entityId;
-    private boolean worn;
+    private int appearance;
 
     public BagAppearancePacket() {}
 
-    public BagAppearancePacket(int entityId, boolean worn) {
+    public BagAppearancePacket(int entityId, int appearance) {
         this.entityId = entityId;
-        this.worn = worn;
+        this.appearance = appearance;
     }
 
     @Override
     public void toBytes(ByteBuf buf) {
         buf.writeInt(entityId);
-        buf.writeBoolean(worn);
+        buf.writeByte(appearance);
     }
 
     @Override
     public void fromBytes(ByteBuf buf) {
         entityId = buf.readInt();
-        worn = buf.readBoolean();
+        appearance = buf.readUnsignedByte();
     }
 
     public static final class Handler implements IMessageHandler<BagAppearancePacket, IMessage> {
@@ -36,7 +36,7 @@ public final class BagAppearancePacket implements IMessage {
         @Override
         public IMessage onMessage(BagAppearancePacket packet, MessageContext ctx) {
             if (ctx.side.isClient())
-                ElinarCurios.proxy.updateBagAppearance(ctx.netHandler, packet.entityId, packet.worn);
+                ElinarCurios.proxy.updateBagAppearance(ctx.netHandler, packet.entityId, packet.appearance);
             return null;
         }
     }

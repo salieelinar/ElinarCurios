@@ -65,9 +65,10 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private static final int BTN_EXTRA_CONFIG = 200;
     private static final int BTN_EXTRA_DONE = 201;
     private static final int BTN_EXTRA_BASE = 300;
-    private static final int BTN_EXTRA_PAGE_BASE = 400;
+    private static final int BUTTONS_PER_SETTING = 4;
+    private static final int BTN_EXTRA_PAGE_BASE = 500;
     private static final int CONFIG_PAGE_SLOTS = 8;
-    private static final int ACTIVE_CONFIG_PAGES = 4;
+    private static final int ACTIVE_CONFIG_PAGES = 5;
     private static final int PANEL_WIDTH = 420;
     private static final int PANEL_HEIGHT = 236;
     private static final int ROW_TOP = 51;
@@ -226,8 +227,16 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         for (int id = 0; id < BagSettings.COUNT; id++) {
             if (id == BagSettings.HUD_COLOR || !BackpackBuffHandler.isAvailable(id)) continue;
             final int row = rowY(id);
-            final int button = BTN_EXTRA_BASE + id * 3;
-            if (BagSettings.isBoolean(id)) {
+            final int button = BTN_EXTRA_BASE + id * BUTTONS_PER_SETTING;
+            if (BagSettings.isChoice(id)) {
+                int choices = (int) BagSettings.maxValue(id) + 1;
+                int width = 208 / choices;
+                for (int i = 0; i < choices; i++) {
+                    String label = I18n.format(BagSettings.LANG_KEYS[id] + "." + i);
+                    buttonList.add(
+                        new BackpackButton(button + i, x + 198 + i * width, row, width - 2, 12, label, Style.STEP));
+                }
+            } else if (BagSettings.isBoolean(id)) {
                 buttonList.add(new BackpackButton(button, x + 351, row, 53, 12, "", Style.SWITCH));
             } else {
                 buttonList.add(new BackpackButton(button, x + 325, row, 14, 12, "-", Style.STEP));
@@ -246,6 +255,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             if (id >= BagSettings.MINE_LIGHT) y += 10;
         }
         if (id == BagSettings.HUD_TRANSPARENCY || id == BagSettings.HUD_COLOR) y += 5;
+        if (BagSettings.pageOf(id) == 5) y += 5 + BagSettings.rowOf(id) * 7;
         return y;
     }
 
@@ -274,8 +284,9 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                     ((BackpackButton) b).selected = b.id - BTN_EXTRA_PAGE_BASE == configPage;
                 }
             } else if (b.id >= BTN_EXTRA_BASE) {
-                final int settingId = (b.id - BTN_EXTRA_BASE) / 3;
+                final int settingId = (b.id - BTN_EXTRA_BASE) / BUTTONS_PER_SETTING;
                 b.visible = extraConfigOpen && BagSettings.pageOf(settingId) == configPage
+                    && BagSettings.visibleForModel(getContainer().getBagStack(), settingId)
                     && BackpackBuffHandler.isAvailable(settingId);
             } else {
                 b.visible = !extraConfigOpen;
@@ -285,12 +296,16 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     /** Re-reads the bag NBT and refreshes the toggle labels (state packet / page refresh). */
     public void refreshExtraConfig() {
+        if (extraConfigOpen && configPage == 5) refreshConfigVisibility();
         for (Object o : buttonList) {
             final GuiButton b = (GuiButton) o;
             if (b.id == BTN_EXTRA_DONE || b.id < BTN_EXTRA_BASE) continue;
-            final int settingId = (b.id - BTN_EXTRA_BASE) / 3;
+            final int settingId = (b.id - BTN_EXTRA_BASE) / BUTTONS_PER_SETTING;
             if (settingId < 0 || settingId >= BagSettings.COUNT) continue;
-            if (b instanceof BackpackButton && BagSettings.isBoolean(settingId)) {
+            if (b instanceof BackpackButton && BagSettings.isChoice(settingId)) {
+                int choice = (b.id - BTN_EXTRA_BASE) % BUTTONS_PER_SETTING;
+                ((BackpackButton) b).selected = BagSettings.getFloat(getContainer().getBagStack(), settingId) == choice;
+            } else if (b instanceof BackpackButton && BagSettings.isBoolean(settingId)) {
                 boolean enabled = BagSettings.getBoolean(getContainer().getBagStack(), settingId);
                 ((BackpackButton) b).selected = enabled;
                 b.displayString = stateLabel(enabled);
@@ -310,6 +325,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         for (int id = 0; id < BagSettings.COUNT; id++) {
             if (BagSettings.pageOf(id) != configPage || id == BagSettings.HUD_RANGE
                 || id == BagSettings.HUD_COLOR
+                || BagSettings.isChoice(id)
                 || BagSettings.isBoolean(id)
                 || !BackpackBuffHandler.isAvailable(id)) continue;
             if (mouseY >= rowY(id) && mouseY < rowY(id) + 12) return id;
@@ -372,15 +388,17 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     private void handleExtraConfigButton(final int local) {
         cancelValueEditor();
-        final int settingId = local / 3;
-        final int action = local % 3;
+        final int settingId = local / BUTTONS_PER_SETTING;
+        final int action = local % BUTTONS_PER_SETTING;
         if (settingId < 0 || settingId >= BagSettings.COUNT) return;
         final ItemStack bag = getContainer().getBagStack();
         if (!ItemInfiniteBackpack.isInfiniteBackpack(bag)) return;
 
         final float current = BagSettings.getFloat(bag, settingId);
         final float next;
-        if (BagSettings.isBoolean(settingId)) {
+        if (BagSettings.isChoice(settingId)) {
+            next = action;
+        } else if (BagSettings.isBoolean(settingId)) {
             next = current != 0F ? 0F : 1F;
         } else {
             final float step = BagSettings.step(settingId)
@@ -649,13 +667,14 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         }
         final ItemStack bag = getContainer().getBagStack();
         for (int id = 0; id < BagSettings.COUNT; id++) {
-            if (BagSettings.pageOf(id) != configPage || !BackpackBuffHandler.isAvailable(id)) continue;
+            if (BagSettings.pageOf(id) != configPage || !BackpackBuffHandler.isAvailable(id)
+                || !BagSettings.visibleForModel(bag, id)) continue;
             int row = rowY(id);
             drawRect(x + 114, row - 1, x + 407, row + 12, (BagSettings.rowOf(id) % 2 == 0) ? 0xFF384C5F : 0xFF3D5164);
             fontRendererObj.drawString(I18n.format(BagSettings.LANG_KEYS[id]), x + 119, row + 2, BackpackButton.INK);
             if (id == BagSettings.HUD_COLOR) {
                 drawHoneycombOptions(bag, mouseX, mouseY);
-            } else if (!BagSettings.isBoolean(id)) {
+            } else if (!BagSettings.isBoolean(id) && !BagSettings.isChoice(id)) {
                 int left = x + VALUE_BOX_X;
                 drawRect(left, row, left + VALUE_BOX_WIDTH, row + 12, id == valueEditorId ? 0xFFCC91A9 : 0xFF70879A);
                 drawRect(left + 1, row + 1, left + VALUE_BOX_WIDTH - 1, row + 11, 0xFF2E4051);
@@ -670,6 +689,9 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                         BackpackButton.INK);
                 }
             }
+        }
+        if (configPage == 5) {
+            fontRendererObj.drawSplitString(ui("outfit.hint"), x + 119, y + 128, 280, BackpackButton.MUTED);
         }
         if (valueEditor != null) valueEditor.drawTextBox();
 

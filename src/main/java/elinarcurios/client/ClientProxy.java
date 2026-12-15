@@ -1,7 +1,6 @@
 package elinarcurios.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -33,8 +32,8 @@ import elinarcurios.util.BagSettings;
 public final class ClientProxy extends CommonProxy {
 
     @Override
-    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, boolean worn) {
-        BackRenderHandler.updateAppearance(connection, entityId, worn);
+    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, int appearance) {
+        BackRenderHandler.updateAppearance(connection, entityId, appearance);
     }
 
     @Override
@@ -73,10 +72,7 @@ public final class ClientProxy extends CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new KeyInputHandler());
-        BackRenderHandler wearables = new BackRenderHandler();
-        ((IReloadableResourceManager) Minecraft.getMinecraft()
-            .getResourceManager()).registerReloadListener(wearables);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(wearables);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new BackRenderHandler());
         // 无尽背包浮窗:Forge 事件(绘制/鼠标/键盘)与 FML 事件(tick)分属两条总线,同一个实例都挂。
         final BagOverlayHandler bagOverlayHandler = new BagOverlayHandler();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(bagOverlayHandler);

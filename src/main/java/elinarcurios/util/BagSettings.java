@@ -13,7 +13,7 @@ import elinarcurios.item.ItemInfiniteBackpack;
  * <p>
  * Settings 0-11 are the original movement/perception page (page 1); 12-21 are the health + potion
  * page 2 (2 custom health values, 7 potion buffs and the miner light). Page 3 contains passive effects,
- * and page 4 contains waypoint settings.
+ * page 4 contains waypoint settings and page 5 controls the complete Fantasy Cat suit.
  */
 public final class BagSettings {
 
@@ -56,7 +56,11 @@ public final class BagSettings {
     public static final int HUD_IDLE_MARKERS = 28;
     public static final int HUD_TRANSPARENCY = 29;
     public static final int HUD_COLOR = 30;
-    public static final int COUNT = 31;
+    public static final int SHOW_BACKPACK = 31;
+    public static final int CAT_MODEL = 32;
+    public static final int CAT_PAWS = 33;
+    public static final int CAT_HELMET = 34;
+    public static final int COUNT = 35;
 
     /** The last detent has no distance cutoff. */
     public static int hudRange(float index) {
@@ -69,7 +73,8 @@ public final class BagSettings {
         "jump", "hillStep", "mineBoost", "naturalist", "reveal", "nodes", "healthBonus", "healthRegen",
         "buffResistance", "buffAbsorption", "buffHaste", "buffStrength", "buffJump", "buffReflect", "buffVisRegen",
         "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds",
-        "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor" };
+        "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws",
+        "catHelmet" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -82,15 +87,17 @@ public final class BagSettings {
         "elinarcurios.config.buffVisRegen", "elinarcurios.config.buffMineLight", "elinarcurios.config.buffWellFed",
         "elinarcurios.config.buffVampiricAura", "elinarcurios.config.buffSoulCross",
         "elinarcurios.config.itemMagnetRadius", "elinarcurios.config.tossDelaySeconds", "elinarcurios.config.hudRange",
-        "elinarcurios.config.hudIdleMarkers", "elinarcurios.config.hudTransparency", "elinarcurios.config.hudColor" };
+        "elinarcurios.config.hudIdleMarkers", "elinarcurios.config.hudTransparency", "elinarcurios.config.hudColor",
+        "elinarcurios.config.showBackpack", "elinarcurios.config.catModel", "elinarcurios.config.catPaws",
+        "elinarcurios.config.catHelmet" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
         true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false,
-        false, true, false, false };
+        false, true, false, false, true, false, true, false };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
-        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F };
+        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
-        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F };
+        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F };
 
     private BagSettings() {}
 
@@ -98,12 +105,22 @@ public final class BagSettings {
         return id >= 0 && id < COUNT && BOOLEAN[id];
     }
 
-    /** GUI page of a setting: movement, health, passive effects, or warp matrix. */
+    public static boolean isChoice(int id) {
+        return id == CAT_MODEL || id == CAT_HELMET;
+    }
+
+    public static boolean visibleForModel(ItemStack bag, int id) {
+        if (id == CAT_PAWS) return getFloat(bag, CAT_MODEL) == 0;
+        if (id == CAT_HELMET) return getFloat(bag, CAT_MODEL) == 1;
+        return true;
+    }
+
     public static int pageOf(final int id) {
         if (id >= 0 && id <= NODES) return 1;
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
         if (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS) return 3;
         if (id >= HUD_RANGE && id <= HUD_COLOR) return 4;
+        if (id >= SHOW_BACKPACK && id <= CAT_HELMET) return 5;
         return 0;
     }
 
@@ -114,6 +131,7 @@ public final class BagSettings {
         if (page == 2) return id - HEALTH_BONUS;
         if (page == 3) return id - BUFF_WELL_FED;
         if (page == 4) return id - HUD_RANGE;
+        if (page == 5) return Math.min(2, id - SHOW_BACKPACK);
         return 0;
     }
 
@@ -156,7 +174,7 @@ public final class BagSettings {
         // Booleans are stored as NBT booleans (byte tags); reading them with getFloat would
         // throw a ClassCastException, so they take a separate path.
         if (isBoolean(id)) return tag.getBoolean(KEYS[id]) ? 1F : 0F;
-        if (id == HUD_COLOR || id == HUD_TRANSPARENCY) return clamp(id, tag.getFloat(KEYS[id]));
+        if (id == HUD_COLOR || id == HUD_TRANSPARENCY || isChoice(id)) return clamp(id, tag.getFloat(KEYS[id]));
         return tag.getFloat(KEYS[id]);
     }
 
@@ -166,7 +184,8 @@ public final class BagSettings {
 
     public static float clamp(final int id, final float value) {
         if (isBoolean(id)) return value == 0F ? 0F : 1F;
-        if (id == ITEM_MAGNET_RADIUS || id == TOSS_DELAY_SECONDS
+        if (isChoice(id) || id == ITEM_MAGNET_RADIUS
+            || id == TOSS_DELAY_SECONDS
             || id == HUD_RANGE
             || id == HUD_TRANSPARENCY
             || id == HUD_COLOR) return Math.max(minValue(id), Math.min(Math.round(value), maxValue(id)));

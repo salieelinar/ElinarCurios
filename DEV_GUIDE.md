@@ -159,7 +159,7 @@ python tools/dev_build.py build
 
 ### 3.3 版本和交付校验
 
-开发包使用 `vX.Y.Z-dev-<12 位提交 SHA>`。无需设置 `VERSION`，旧会话残留时可执行 `Remove-Item Env:VERSION -ErrorAction SilentlyContinue`。打包会拒绝落后的分支、不干净的工作区、版本回退及错误的版本覆盖。仅交付构建命令输出的 `dist/ElinarCurios-<版本>.jar`。可选高清包位于 `build/distributions/ElinarCurios-HD-Wearables.zip`。
+开发包使用 `vX.Y.Z-dev-<12 位提交 SHA>`。无需设置 `VERSION`，旧会话残留时可执行 `Remove-Item Env:VERSION -ErrorAction SilentlyContinue`。打包会拒绝落后的分支、不干净的工作区、版本回退及错误的版本覆盖。仅交付构建命令输出的 `dist/ElinarCurios-<版本>.jar`。
 
 兼容性检查使用 GTNH 2.9.0 依赖编译，保留上一步的 2.9.2 可玩包。
 
@@ -233,6 +233,10 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 `item.infiniteBackpack.name` / `container.infiniteBackpack` / `itemGroup.elinarcurios` / `keys.elinarcurios.category` / `keys.elinarcurios.open` / `button.elinarcurios.equip|unequip` / `button.elinarcurios.buff.nv|fr|reg|str` / `elinarcurios:messages.already.equipped` / `item.elinarcurios.tooltip.*`
 
 ### 5.2 NBT 结构(背包物品的 tag)
+
+外观设置在额外配置第五页，按背包保存在 `settings` 下。ID 31–34 依次是 `showBackpack`、`catModel`、`catPaws`、`catHelmet`。仅当四个护甲槽穿齐对应的 `latex_cat_suit_*` 物品时才使用新外观。追踪玩家通过 `BagAppearancePacket` 获取一个字节的公开外观标志，详见 `CatAppearance`。护甲本身仍由原版同步。
+
+泳装和星海的网格与色板均随 JAR 发布。模型修改后用 Python 3 和 NumPy 运行 `python tools/export-fantasy-cat.py`，从本机设计目录的两个 GLB 重新生成 `models/fantasy_cat/*.mesh.gz` 和 `textures/models/fantasy_cat.png`。提交这些运行时资源即可，正常构建不依赖设计原稿或外置资源包。
 ```
 elinarcurios (compound)
 ├── pages: {

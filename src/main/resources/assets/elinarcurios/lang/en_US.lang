@@ -38,6 +38,18 @@ elinarcurios.bagui.category.1=Movement
 elinarcurios.bagui.category.2=Health/Buffs
 elinarcurios.bagui.category.3=Effects
 elinarcurios.bagui.category.4=Warp Matrix
+elinarcurios.bagui.category.5=Appearance
+elinarcurios.bagui.outfit.hint=Equip all four Fantasy Cat pieces to use these settings. Individual pieces look like the Pastel Cat Suit. Hiding the backpack keeps its abilities active.
+elinarcurios.config.showBackpack=Show backpack
+elinarcurios.config.catModel=Outfit
+elinarcurios.config.catModel.0=Swim Cat Suit
+elinarcurios.config.catModel.1=Stellar Cat Suit
+elinarcurios.config.catPaws=Wear paws
+elinarcurios.config.catHelmet=Headgear
+elinarcurios.config.catHelmet.0=None
+elinarcurios.config.catHelmet.1=Clear
+elinarcurios.config.catHelmet.2=Digital
+elinarcurios.config.catHelmet.3=Hood
 elinarcurios.bagui.category.pending=Coming Soon
 elinarcurios.bagui.health=Health
 elinarcurios.bagui.buffs=Buff levels
@@ -306,10 +318,10 @@ elinarcurios.clear.blocked=The Infinite Backpack protects this player's inventor
 # ---- Chaos Origin (2026-11-29: 9 dragon eggs -> 1, all aspects x256, LES only) ----
 item.chaosOrigin.name=Chaos Origin
 
-item.elinarcurios.latex_cat_suit_helmet.name=Blueberry Latex Cat Battle Suit Helmet
-item.elinarcurios.latex_cat_suit_chestplate.name=Blueberry Latex Cat Battle Suit Jacket
-item.elinarcurios.latex_cat_suit_leggings.name=Blueberry Latex Cat Battle Suit Leggings
-item.elinarcurios.latex_cat_suit_boots.name=Blueberry Latex Cat Battle Suit Boots
+item.elinarcurios.latex_cat_suit_helmet.name=Fantasy Cat - Helmet
+item.elinarcurios.latex_cat_suit_chestplate.name=Fantasy Cat - Chestplate
+item.elinarcurios.latex_cat_suit_leggings.name=Fantasy Cat - Leggings
+item.elinarcurios.latex_cat_suit_boots.name=Fantasy Cat - Boots
 
 keys.elinarcurios.waypoints=Infinite Backpack waypoint wheel
 elinarcurios.wheel.title=Backpack waypoints

@@ -57,18 +57,16 @@ public class PlayerEventHandler {
     @SubscribeEvent
     public void onStartTracking(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking event) {
         if (event.entityPlayer instanceof EntityPlayerMP && event.target instanceof EntityPlayer) {
-            boolean worn = BagUtils.isWearingInfiniteBackpack((EntityPlayer) event.target);
             ElinarCurios.networkWrapper
-                .sendTo(new BagAppearancePacket(event.target.getEntityId(), worn), (EntityPlayerMP) event.entityPlayer);
+                .sendTo(BagUtils.appearancePacket((EntityPlayer) event.target), (EntityPlayerMP) event.entityPlayer);
         }
     }
 
     @SubscribeEvent
     public void onStopTracking(net.minecraftforge.event.entity.player.PlayerEvent.StopTracking event) {
         if (event.entityPlayer instanceof EntityPlayerMP && event.target instanceof EntityPlayer) {
-            ElinarCurios.networkWrapper.sendTo(
-                new BagAppearancePacket(event.target.getEntityId(), false),
-                (EntityPlayerMP) event.entityPlayer);
+            ElinarCurios.networkWrapper
+                .sendTo(new BagAppearancePacket(event.target.getEntityId(), 0), (EntityPlayerMP) event.entityPlayer);
         }
     }
 

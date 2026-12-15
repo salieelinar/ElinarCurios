@@ -11,6 +11,7 @@ import elinarcurios.inventory.ContainerInfiniteBackpack;
 import elinarcurios.item.ItemInfiniteBackpack;
 import elinarcurios.player.BackpackBuffHandler;
 import elinarcurios.util.BagSettings;
+import elinarcurios.util.BagUtils;
 import io.netty.buffer.ByteBuf;
 
 /** Client -> server: change one "extra config" setting of the backpack whose GUI is open. */
@@ -26,12 +27,19 @@ public class SetBagSettingPacket implements IMessageHandler<SetBagSettingPacket.
 
         final ContainerInfiniteBackpack container = (ContainerInfiniteBackpack) player.openContainer;
         final ItemStack bag = container.getBagStack();
-        if (!ItemInfiniteBackpack.isInfiniteBackpack(bag)) return null;
+        if (!ItemInfiniteBackpack.isInfiniteBackpack(bag) || !container.canInteractWith(player)
+            || !Float.isFinite(message.value)) return null;
 
-        BagSettings.set(bag, message.settingId, message.value);
+        float previous = BagSettings.getFloat(bag, message.settingId);
+        float stored = BagSettings.set(bag, message.settingId, message.value);
+        if (stored != previous && BagSettings.pageOf(message.settingId) == 5
+            && bag == BagUtils.getWornInfiniteBackpack(player)) {
+            BagUtils.notifyTrackingPlayers(player);
+        }
         final BackpackBuffHandler buffHandler = BackpackBuffHandler.getInstance();
         if (buffHandler != null) buffHandler.applySetting(player, bag, message.settingId);
-        ElinarCurios.networkWrapper.sendTo(new BagSettingsStatePacket(BagSettings.readAll(bag)), player);
+        ElinarCurios.networkWrapper
+            .sendTo(new BagSettingsStatePacket(container.windowId, BagSettings.readAll(bag)), player);
         return null;
     }
 

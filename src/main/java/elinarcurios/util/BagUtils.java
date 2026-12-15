@@ -61,7 +61,7 @@ public final class BagUtils {
         player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
         player.inventoryContainer.detectAndSendChanges();
         syncWornBagToClient(player);
-        notifyTrackingPlayers(player, true);
+        notifyTrackingPlayers(player);
         return true;
     }
 
@@ -79,15 +79,17 @@ public final class BagUtils {
         }
         player.inventoryContainer.detectAndSendChanges();
         syncWornBagToClient(player);
-        notifyTrackingPlayers(player, false);
+        notifyTrackingPlayers(player);
     }
 
-    private static void notifyTrackingPlayers(EntityPlayer player, boolean worn) {
+    public static BagAppearancePacket appearancePacket(EntityPlayer player) {
+        return new BagAppearancePacket(player.getEntityId(), CatAppearance.of(getWornInfiniteBackpack(player)));
+    }
+
+    public static void notifyTrackingPlayers(EntityPlayer player) {
         if (player.worldObj instanceof WorldServer) {
             ((WorldServer) player.worldObj).getEntityTracker()
-                .func_151247_a(
-                    player,
-                    ElinarCurios.networkWrapper.getPacketFrom(new BagAppearancePacket(player.getEntityId(), worn)));
+                .func_151247_a(player, ElinarCurios.networkWrapper.getPacketFrom(appearancePacket(player)));
         }
     }
 

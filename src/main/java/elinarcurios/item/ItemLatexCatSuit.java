@@ -3,6 +3,7 @@ package elinarcurios.item;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
@@ -35,16 +36,26 @@ public final class ItemLatexCatSuit extends ItemArmor {
         }
     }
 
+    /** Keep the original registry names and recipes so existing armor upgrades in place. */
+    public static boolean fullSet(EntityPlayer player) {
+        for (int slot = 0; slot < 4; slot++) {
+            ItemStack stack = player.getCurrentArmor(3 - slot);
+            if (stack == null || stack.stackSize <= 0
+                || !(stack.getItem() instanceof ItemLatexCatSuit)
+                || ((ItemLatexCatSuit) stack.getItem()).armorType != slot) return false;
+        }
+        return true;
+    }
+
     @Override
     @SideOnly(Side.CLIENT)
     public ModelBiped getArmorModel(EntityLivingBase wearer, ItemStack stack, int slot) {
-        return ModelCatSuit.forWearer(armorType, wearer, ModelCatSuit.hasLatexModel());
+        return ModelCatSuit.forWearer(armorType, wearer);
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public String getArmorTexture(ItemStack stack, Entity wearer, int slot, String type) {
-        return ModelCatSuit.hasLatexModel() ? Reference.MOD_ID + ":textures/models/latex_cat_suit.png"
-            : Reference.MOD_ID + ":textures/models/cat_suit.png";
+        return Reference.MOD_ID + ":textures/models/cat_suit.png";
     }
 }

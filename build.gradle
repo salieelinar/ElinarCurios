@@ -4,16 +4,6 @@ plugins {
     id 'com.gtnewhorizons.gtnhconvention'
 }
 
-def hdWearablesPack = tasks.register('hdWearablesPack', Zip) {
-    from 'src/hdWearables'
-    archiveFileName = 'ElinarCurios-HD-Wearables.zip'
-    destinationDirectory = layout.buildDirectory.dir('distributions')
-}
-
-tasks.named('assemble') {
-    dependsOn hdWearablesPack
-}
-
 // A local compile or IDE sync may use an unfinished tree. A playable JAR must be reproducible.
 gradle.taskGraph.whenReady { graph ->
     if (graph.hasTask(':jar') || graph.hasTask(':reobfJar')) {

@@ -290,7 +290,7 @@ public class CommonProxy {
             .register(new WaypointServer());
     }
 
-    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, boolean worn) {}
+    public void updateBagAppearance(net.minecraft.network.INetHandler connection, int entityId, int appearance) {}
 
     public void init() {
         // 天玄·虚空电池合成表(2026-09-03 起可合成);其余 mod 物品仍无配方,

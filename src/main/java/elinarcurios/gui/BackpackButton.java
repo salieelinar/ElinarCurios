@@ -71,6 +71,18 @@ public final class BackpackButton extends GuiButton {
             && my < yPosition + height;
         draw(mc, xPosition, yPosition, width, height, displayString, style, selected, hover);
         if (style == Style.CATEGORY) {
+            if (categoryIcon == 4) {
+                int left = xPosition + 6, top = yPosition + (height - 8) / 2;
+                int ink = 0xFF000000 | (selected ? ACTIVE_TEXT : INK);
+                Gui.drawRect(left, top, left + 2, top + 4, ink);
+                Gui.drawRect(left + 6, top, left + 8, top + 4, ink);
+                Gui.drawRect(left, top + 2, left + 8, top + 6, ink);
+                Gui.drawRect(left + 1, top + 6, left + 7, top + 7, ink);
+                Gui.drawRect(left + 2, top + 3, left + 3, top + 5, 0xFF384C5F);
+                Gui.drawRect(left + 5, top + 3, left + 6, top + 5, 0xFF384C5F);
+                GL11.glColor4f(1, 1, 1, 1);
+                return;
+            }
             mc.getTextureManager()
                 .bindTexture(CATEGORIES);
             int color = selected ? ACTIVE_TEXT : INK;

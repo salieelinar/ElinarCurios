@@ -1,13 +1,10 @@
 package elinarcurios.client;
 
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.IResourceManager;
-import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.INetHandler;
@@ -19,48 +16,51 @@ import org.lwjgl.opengl.GL12;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import elinarcurios.client.model.FantasyCatRenderer;
 import elinarcurios.client.model.ModelBackpack;
-import elinarcurios.client.model.ModelCatSuit;
-import elinarcurios.item.ItemLatexCatSuit;
 import elinarcurios.util.BagUtils;
+import elinarcurios.util.CatAppearance;
 
 /** Renders the Infinite Backpack whenever it is equipped in the back slot. */
 @SideOnly(Side.CLIENT)
-public class BackRenderHandler implements IResourceManagerReloadListener {
+public class BackRenderHandler {
 
     private static final ModelBackpack MODEL = new ModelBackpack();
 
-    @Override
-    public void onResourceManagerReload(IResourceManager resources) {
-        MODEL.resetFittedModel();
-        ModelCatSuit.reloadLatex(resources);
-    }
+    // Tracking can precede entity creation. Entity IDs are scoped to the connection.
+    private static final Map<INetHandler, Map<Integer, Integer>> tracked = new WeakHashMap<>();
 
-    // Tracking updates may arrive before the remote entity spawns. Entity IDs belong to one connection.
-    private static final Map<INetHandler, Set<Integer>> wornByConnection = new WeakHashMap<>();
-
-    static synchronized void updateAppearance(INetHandler connection, int entityId, boolean worn) {
-        if (worn) {
-            wornByConnection.computeIfAbsent(connection, ignored -> new HashSet<>())
-                .add(entityId);
+    static synchronized void updateAppearance(INetHandler connection, int entityId, int appearance) {
+        if (CatAppearance.worn(appearance)) {
+            tracked.computeIfAbsent(connection, ignored -> new HashMap<>())
+                .put(entityId, appearance);
         } else {
-            Set<Integer> tracked = wornByConnection.get(connection);
-            if (tracked != null) tracked.remove(entityId);
+            Map<Integer, Integer> entries = tracked.get(connection);
+            if (entries != null) entries.remove(entityId);
         }
     }
 
-    private static synchronized boolean remoteWearsBag(INetHandler connection, int entityId) {
-        Set<Integer> tracked = wornByConnection.get(connection);
-        return tracked != null && tracked.contains(entityId);
+    public static synchronized int appearance(EntityPlayer player) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (player == mc.thePlayer) return CatAppearance.of(BagUtils.getWornInfiniteBackpack(player));
+        Map<Integer, Integer> entries = tracked.get(mc.getNetHandler());
+        return entries == null ? 0 : entries.getOrDefault(player.getEntityId(), 0);
+    }
+
+    @SubscribeEvent
+    public void armor(RenderPlayerEvent.SetArmorModel event) {
+        // The complete rig already drew all four pieces in the main player pass.
+        if (FantasyCatRenderer.active(event.entityPlayer)) event.result = 0;
     }
 
     @SubscribeEvent
     public void playerSpecialsRendering(final RenderPlayerEvent.Specials.Pre event) {
         final EntityPlayer player = event.entityPlayer;
-        final Minecraft mc = Minecraft.getMinecraft();
-        boolean worn = player == mc.thePlayer ? BagUtils.isWearingInfiniteBackpack(player)
-            : remoteWearsBag(mc.getNetHandler(), player.getEntityId());
-        if (!worn) return;
+        if (FantasyCatRenderer.active(player)) {
+            event.renderCape = false;
+            return;
+        }
+        if (!CatAppearance.worn(appearance(player))) return;
 
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
@@ -80,8 +80,7 @@ public class BackRenderHandler implements IResourceManagerReloadListener {
                 event.renderer.modelBipedMain.bipedBody,
                 0.0625F,
                 player.worldObj.getTotalWorldTime(),
-                chest != null || player.getCurrentArmor(3) != null,
-                chest != null && chest.getItem() instanceof ItemLatexCatSuit && ModelCatSuit.hasLatexModel());
+                chest != null || player.getCurrentArmor(3) != null);
         } finally {
             GL11.glPopAttrib();
         }
