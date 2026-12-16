@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/infinite-backpack.png" width="128" height="128" alt="无尽背包像素图标">
+  <img src="docs/images/elinar-curios-logo.png" width="128" height="128" alt="Elinar Curios 标志，星海猫猫抱着无尽背包">
 </p>
 
 <h1 align="center">Elinar Curios</h1>
