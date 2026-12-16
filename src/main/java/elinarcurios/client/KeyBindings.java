@@ -6,7 +6,7 @@ import org.lwjgl.input.Keyboard;
 
 public class KeyBindings {
 
-    private static final String KEYS_CATEGORY = "keys.elinarcurios.category";
+    static final String KEYS_CATEGORY = "keys.elinarcurios.category";
 
     public static final KeyBinding honeycomb = new KeyBinding(
         "keys.elinarcurios.honeycomb",

@@ -7,11 +7,13 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -25,7 +27,7 @@ import org.lwjgl.opengl.GL11;
 public final class TooltipSignature {
 
     private static final String PREFIX = "添加模组：";
-    private static final String NAME = "天玄造物 ElinarCurios";
+    static final String NAME = "天玄造物 ElinarCurios";
     private static final String TEXT = PREFIX + NAME;
     public static final String LINE = "\u00a7r\u00a7f" + TEXT;
 
@@ -49,7 +51,8 @@ public final class TooltipSignature {
     /** Load the bundled outline only after the first signature is actually measured. */
     private static final class Wordmark {
 
-        static final Shape OUTLINE = readOutline();
+        static final GlyphVector GLYPHS = readGlyphs();
+        static final Shape OUTLINE = GLYPHS == null ? null : GLYPHS.getOutline();
         static final Rectangle2D BOUNDS = OUTLINE == null ? null : OUTLINE.getBounds2D();
         static final int WIDTH = BOUNDS == null ? 0 : (int) Math.ceil(BOUNDS.getWidth() * HEIGHT / BOUNDS.getHeight());
         static final Band[] FRAMES = new Band[48];
@@ -60,19 +63,25 @@ public final class TooltipSignature {
             for (int i = 0; i < FRAMES.length; i++) FRAMES[i] = new Band(i);
         }
 
-        private static Shape readOutline() {
+        private static GlyphVector readGlyphs() {
             try (InputStream in = TooltipSignature.class
                 .getResourceAsStream("/assets/elinarcurios/font/signature.ttf")) {
                 if (in == null) throw new IOException("Missing signature.ttf");
                 Font font = Font.createFont(Font.TRUETYPE_FONT, in)
                     .deriveFont(100f);
-                return font.createGlyphVector(new FontRenderContext(null, true, true), NAME)
-                    .getOutline();
+                return font.createGlyphVector(new FontRenderContext(null, true, true), NAME);
             } catch (IOException | FontFormatException e) {
                 LogManager.getLogger("ElinarCurios")
                     .warn("Could not load the tooltip wordmark", e);
                 return null;
             }
+        }
+
+        static float boundary(int index) {
+            if (index <= 0) return 0;
+            if (index >= NAME.length()) return 1;
+            double x = GLYPHS.getGlyphPosition(index).getX() - BOUNDS.getX();
+            return (float) (x * HEIGHT / BOUNDS.getHeight() / WIDTH);
         }
 
         static void bind(int requestedScale) {
@@ -106,12 +115,44 @@ public final class TooltipSignature {
             + (Wordmark.OUTLINE == null ? font.getStringWidth(NAME) : Wordmark.WIDTH);
     }
 
+    static int titleWidth() {
+        return Wordmark.WIDTH;
+    }
+
+    /** Use the same texture as the tooltip. Search coordinates come from its glyphs, not vanilla font widths. */
+    static void drawTitle(int x, int y, String query) {
+        drawName(x, y, 255, true);
+        if (query.isEmpty()) return;
+        int match = NAME.toLowerCase(Locale.ROOT).indexOf(query.toLowerCase(Locale.ROOT));
+        if (match < 0) return;
+        float from = Wordmark.boundary(match);
+        float to = Wordmark.boundary(match + query.length());
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4ub((byte) 0xDF, (byte) 0xD4, (byte) 0x07, (byte) 255);
+        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+        column(x, y, from);
+        column(x, y, to);
+        GL11.glEnd();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        Wordmark.bind(Wordmark.scale);
+        GL11.glColor4ub((byte) 64, (byte) 64, (byte) 64, (byte) 255);
+        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+        column(x, y, from);
+        column(x, y, to);
+        GL11.glEnd();
+    }
+
     public static int draw(FontRenderer font, int x, int y, int color, boolean shadow) {
         int alpha = (color & 0xFC000000) == 0 ? 255 : color >>> 24;
         int white = (alpha << 24) | 0xFFFFFF;
         font.drawString(PREFIX, x, y, white, shadow);
         int left = x + font.getStringWidth(PREFIX) + GAP;
         if (Wordmark.OUTLINE == null) return font.drawString(NAME, left, y, white, shadow);
+        drawName(left, y, alpha, shadow);
+        return left + Wordmark.WIDTH;
+    }
+
+    private static void drawName(int left, int y, int alpha, boolean shadow) {
         Minecraft mc = Minecraft.getMinecraft();
         int scale = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
         GL11.glPushAttrib(
@@ -145,7 +186,6 @@ public final class TooltipSignature {
         } finally {
             GL11.glPopAttrib();
         }
-        return left + Wordmark.WIDTH;
     }
 
     private static void column(float left, float top, float u) {
@@ -182,7 +222,7 @@ public final class TooltipSignature {
         }
     }
 
-    private static int mix(int a, int b, float t) {
+    static int mix(int a, int b, float t) {
         int rgb = 0;
         for (int shift = 0; shift <= 16; shift += 8) {
             int first = (a >> shift) & 255;

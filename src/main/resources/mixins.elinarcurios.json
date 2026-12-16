@@ -12,6 +12,7 @@
     "MixinFantasyCatHand",
     "MixinGalacticraftCatGear",
     "MixinGuiScreen",
+    "MixinControlsList",
     "MixinMouseTweaksClickHandler",
     "MixinTooltipSignatureFont",
     "MixinTileEntityRendererDispatcherGoggles",

@@ -1,1 +1,1 @@
-publish 1.0.4 25
+verify 1.0.4 26
