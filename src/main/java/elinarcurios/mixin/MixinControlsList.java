@@ -25,7 +25,9 @@ public abstract class MixinControlsList extends GuiSlot {
     private void elinarcurios$decorate(int index, int x, int y, int rowHeight, Tessellator tessellator, int mouseX,
         int mouseY, CallbackInfo ci) {
         if (!((Object) this instanceof GuiKeyBindingList)) return;
-        if (ControlsDecoration.draw((GuiListExtended) (Object) this, index, getSize(), x, y, rowHeight, top, bottom,
-            getScrollBarX())) ci.cancel();
+        GuiListExtended list = (GuiListExtended) (Object) this;
+        if (ControlsDecoration.draw(list, index, getSize(), x, y, rowHeight, top, bottom, getScrollBarX())) {
+            ci.cancel();
+        }
     }
 }

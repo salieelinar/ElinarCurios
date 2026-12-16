@@ -80,7 +80,8 @@ public final class TooltipSignature {
         static float boundary(int index) {
             if (index <= 0) return 0;
             if (index >= NAME.length()) return 1;
-            double x = GLYPHS.getGlyphPosition(index).getX() - BOUNDS.getX();
+            double x = GLYPHS.getGlyphPosition(index)
+                .getX() - BOUNDS.getX();
             return (float) (x * HEIGHT / BOUNDS.getHeight() / WIDTH);
         }
 
@@ -123,7 +124,8 @@ public final class TooltipSignature {
     static void drawTitle(int x, int y, String query) {
         drawName(x, y, 255, true);
         if (query.isEmpty()) return;
-        int match = NAME.toLowerCase(Locale.ROOT).indexOf(query.toLowerCase(Locale.ROOT));
+        int match = NAME.toLowerCase(Locale.ROOT)
+            .indexOf(query.toLowerCase(Locale.ROOT));
         if (match < 0) return;
         float from = Wordmark.boundary(match);
         float to = Wordmark.boundary(match + query.length());

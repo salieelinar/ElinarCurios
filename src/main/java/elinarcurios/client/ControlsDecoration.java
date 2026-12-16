@@ -50,12 +50,13 @@ public final class ControlsDecoration {
     /** Return true only when we drew a replacement category label. */
     public static boolean draw(GuiListExtended list, int index, int count, int x, int y, int rowHeight, int top,
         int bottom, int scrollBar) {
-        if (unavailable || !LIST.equals(list.getClass().getName())) return false;
+        Class<?> listType = list.getClass();
+        if (unavailable || !LIST.equals(listType.getName())) return false;
         Minecraft mc = Minecraft.getMinecraft();
         GuiScreen screen = mc.currentScreen;
         if (screen == null) return false;
         try {
-            if (access == null) access = new Access(list.getClass(), screen.getClass());
+            if (access == null) access = new Access(listType, screen.getClass());
             int step = list.getSlotHeight();
             Object entry = list.getListEntry(index);
             boolean header = !access.key.isInstance(entry);
@@ -93,12 +94,24 @@ public final class ControlsDecoration {
             int logoSpace = Math.min(110, x + 95 - widest - left - 4);
             int logoSize = Math.min(Math.min(92, height - 10), logoSpace - 8);
             int groupY = y - (index - start) * step;
-            paint(mc, left, right, groupY, height, top, bottom, center, titleWidth, logoSpace, logoSize,
+            paint(
+                mc,
+                left,
+                right,
+                groupY,
+                height,
+                top,
+                bottom,
+                center,
+                titleWidth,
+                logoSpace,
+                logoSize,
                 access.query(screen));
             return header;
         } catch (ReflectiveOperationException | ClassCastException | IllegalArgumentException | LinkageError e) {
             unavailable = true;
-            LogManager.getLogger("ElinarCurios").warn("Unsupported Controlling UI, keeping the original list", e);
+            LogManager.getLogger("ElinarCurios")
+                .warn("Unsupported Controlling UI, keeping the original list", e);
             return false;
         }
     }
@@ -106,8 +119,12 @@ public final class ControlsDecoration {
     private static void paint(Minecraft mc, int left, int right, int y, int height, int top, int bottom, int center,
         int titleWidth, int logoSpace, int logoSize, String query) {
         int scale = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT
-            | GL11.GL_LIGHTING_BIT | GL11.GL_SCISSOR_BIT);
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_TEXTURE_BIT
+                | GL11.GL_LIGHTING_BIT
+                | GL11.GL_SCISSOR_BIT);
         try {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             GL11.glScissor(0, mc.displayHeight - bottom * scale, mc.displayWidth, (bottom - top) * scale);
@@ -160,7 +177,8 @@ public final class ControlsDecoration {
     }
 
     private static void drawLogo(Minecraft mc, int x, int y, int size) {
-        mc.getTextureManager().bindTexture(LOGO);
+        mc.getTextureManager()
+            .bindTexture(LOGO);
         GL11.glColor4f(1, 1, 1, 1);
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glTexCoord2f(0, 1);
