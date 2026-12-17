@@ -24,12 +24,17 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent.KeyInputEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import elinarcurios.ElinarCurios;
+import elinarcurios.gui.GuiInfiniteBackpack;
+import elinarcurios.network.AeBackpackPacket;
 import elinarcurios.waypoint.WaypointItemIcon;
 
 public final class WaypointWorldPicker {
 
-    static final WaypointWorldPicker INSTANCE = new WaypointWorldPicker();
-    private static final int PICK_DISTANCE = 16;
+    public static final WaypointWorldPicker INSTANCE = new WaypointWorldPicker();
+    private static final int PICK_DISTANCE = AeBackpackPacket.REACH;
+    private GuiInfiniteBackpack binding;
     private GuiWaypointWheel editor;
     private WorldClient world;
     private boolean unavailable;
@@ -45,11 +50,53 @@ public final class WaypointWorldPicker {
         }
     }
 
+    // Hide the GUI without closing the live container. Restore the very same page and window ID.
+    public void beginBinding(Minecraft mc, GuiInfiniteBackpack screen) {
+        if (mc.currentScreen != screen || mc.theWorld == null) return;
+        binding = screen;
+        world = mc.theWorld;
+        previewPartialTicks = 1;
+        mc.displayGuiScreen(null);
+        if (mc.currentScreen != null) clear();
+    }
+
+    public boolean isBinding(GuiInfiniteBackpack screen) {
+        return binding == screen;
+    }
+
     boolean isPicking() {
-        return editor != null;
+        return editor != null || binding != null;
+    }
+
+    public boolean cancelBinding(Minecraft mc) {
+        if (binding == null) return false;
+        finishBinding(mc, false);
+        return true;
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ClientTickEvent event) {
+        if (binding == null || event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.theWorld != world || mc.thePlayer == null || mc.thePlayer.openContainer != binding.inventorySlots)
+            clear();
+    }
+
+    private void finishBinding(Minecraft mc, boolean select) {
+        GuiInfiniteBackpack screen = binding;
+        MovingObjectPosition hit = select ? target(mc, previewPartialTicks) : null;
+        clear();
+        if (mc.thePlayer == null || !mc.thePlayer.isEntityAlive()
+            || mc.thePlayer.openContainer != screen.inventorySlots) return;
+        mc.displayGuiScreen(screen);
+        if (select && mc.currentScreen == screen) {
+            if (hit == null) screen.showAeFeedback("unknown");
+            else ElinarCurios.networkWrapper.sendToServer(AeBackpackPacket.bind(screen.inventorySlots.windowId, hit));
+        }
     }
 
     private void clear() {
+        binding = null;
         editor = null;
         world = null;
     }
@@ -61,9 +108,14 @@ public final class WaypointWorldPicker {
 
     @SubscribeEvent
     public void openGui(GuiOpenEvent event) {
-        if (editor == null || event.gui == null) return;
+        if (!isPicking() || event.gui == null) return;
         if (event.gui instanceof GuiIngameMenu && Display.isActive() && escapePressed()) return;
+        GuiInfiniteBackpack suspended = binding;
         clear();
+        Minecraft mc = Minecraft.getMinecraft();
+        if (suspended != null && mc.thePlayer != null && mc.thePlayer.openContainer == suspended.inventorySlots) {
+            mc.thePlayer.closeScreen();
+        }
     }
 
     private static boolean escapePressed() {
@@ -73,10 +125,10 @@ public final class WaypointWorldPicker {
     @SubscribeEvent
     public void keyInput(KeyInputEvent event) {
         if (editor == null || !escapePressed()) return;
-        clear();
         // Vanilla pauses single-player audio after opening the menu. Close it during the same key event to resume it.
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.currentScreen instanceof GuiIngameMenu) mc.displayGuiScreen(null);
+        clear();
     }
 
     private MovingObjectPosition target(Minecraft mc, float partial) {
@@ -103,6 +155,13 @@ public final class WaypointWorldPicker {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void mouse(MouseEvent event) {
+        if (binding != null) {
+            // Keep the held bag selected and never attack/use a block while picking.
+            if (event.button >= 0 || event.dwheel != 0) event.setCanceled(true);
+            if (event.buttonstate && (event.button == 0 || event.button == 1))
+                finishBinding(Minecraft.getMinecraft(), event.button == 0);
+            return;
+        }
         if (editor == null || (event.button != 0 && event.button != 1)) return;
         event.setCanceled(true);
         if (!event.buttonstate) return;
@@ -141,13 +200,14 @@ public final class WaypointWorldPicker {
 
     @SubscribeEvent
     public void hint(RenderGameOverlayEvent.Text event) {
+        if (binding != null) event.left.add(I18n.format("elinarcurios.ae.pick", PICK_DISTANCE));
         if (editor != null) event.left
             .add(I18n.format("elinarcurios.wheel." + (unavailable ? "noBlockIcon" : "pickHint"), PICK_DISTANCE));
     }
 
     @SubscribeEvent
     public void highlight(RenderWorldLastEvent event) {
-        if (editor == null) return;
+        if (!isPicking()) return;
         Minecraft mc = Minecraft.getMinecraft();
         float partial = event.partialTicks;
         previewPartialTicks = partial;

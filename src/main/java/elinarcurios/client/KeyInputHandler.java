@@ -15,6 +15,7 @@ import elinarcurios.ElinarCurios;
 import elinarcurios.client.overlay.BagOverlayState;
 import elinarcurios.gui.GuiInfiniteBackpack;
 import elinarcurios.item.ItemInfiniteBackpack;
+import elinarcurios.network.AeBackpackPacket;
 import elinarcurios.network.OpenBagPacket;
 import elinarcurios.network.RequestWornBagPacket;
 import elinarcurios.util.BagUtils;
@@ -30,10 +31,11 @@ public class KeyInputHandler {
      */
     private EntityPlayer lastTrackedPlayer;
 
-    /** Rising-edge latches for the two backpack hotkeys (both are polled physically). */
+    /** Rising-edge latches for the physical hotkeys. */
     private boolean lastOpenBagKeyDown;
     private boolean lastOpenOverlayKeyDown;
     private boolean lastWaypointKeyDown;
+    private boolean lastAePickupDown;
 
     @SubscribeEvent
     public void onPlayerTick(final TickEvent.PlayerTickEvent event) {
@@ -46,7 +48,7 @@ public class KeyInputHandler {
     }
 
     /**
-     * Two independent hotkeys:
+     * Backpack screen hotkeys:
      * <ul>
      * <li>{@code openBag}: only without any GUI open, asks the server to open the combined
      * backpack GUI (never replaces a GUI the player is using);</li>
@@ -72,15 +74,18 @@ public class KeyInputHandler {
         final boolean openOverlayPressed = openOverlayDown && !lastOpenOverlayKeyDown;
         lastOpenOverlayKeyDown = openOverlayDown;
 
-        final int waypointKey = KeyBindings.waypoints.getKeyCode();
-        final boolean waypointDown = waypointKey < 0
-            ? waypointKey >= -100 && waypointKey + 100 < org.lwjgl.input.Mouse.getButtonCount()
-                && org.lwjgl.input.Mouse.isButtonDown(waypointKey + 100)
-            : isKeyDown(KeyBindings.waypoints);
+        final boolean waypointDown = keyOrMouseDown(KeyBindings.waypoints);
         final boolean waypointPressed = waypointDown && !lastWaypointKeyDown;
         lastWaypointKeyDown = waypointDown;
 
-        if (player == null || player.isDead) return;
+        boolean aeDown = keyOrMouseDown(KeyBindings.aePickup);
+        boolean aePressed = aeDown && !lastAePickupDown;
+        lastAePickupDown = aeDown;
+
+        if (player == null || player.isDead || WaypointWorldPicker.INSTANCE.isPicking()) return;
+        if (aePressed && mc.currentScreen == null && mc.inGameHasFocus) {
+            ElinarCurios.networkWrapper.sendToServer(AeBackpackPacket.toggle());
+        }
         if (waypointPressed) GuiWaypointWheel.open(mc);
         if (openBagPressed) openBackpackGui(mc, player);
         if (openOverlayPressed) toggleBackpackOverlay(mc);
@@ -119,7 +124,13 @@ public class KeyInputHandler {
     }
 
     private static boolean isKeyDown(final KeyBinding binding) {
+        return binding.getKeyCode() > 0 && Keyboard.isKeyDown(binding.getKeyCode());
+    }
+
+    private static boolean keyOrMouseDown(final KeyBinding binding) {
         final int keyCode = binding.getKeyCode();
-        return keyCode > 0 && Keyboard.isKeyDown(keyCode);
+        if (keyCode < 0) return keyCode >= -100 && keyCode + 100 < org.lwjgl.input.Mouse.getButtonCount()
+            && org.lwjgl.input.Mouse.isButtonDown(keyCode + 100);
+        return isKeyDown(binding);
     }
 }

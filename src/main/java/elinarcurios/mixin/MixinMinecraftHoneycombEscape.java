@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 import elinarcurios.client.WaypointHud;
+import elinarcurios.client.WaypointWorldPicker;
 
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraftHoneycombEscape {
@@ -16,6 +17,7 @@ public abstract class MixinMinecraftHoneycombEscape {
         method = "runTick",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;displayInGameMenu()V"))
     private void elinarcurios$handleEscape(Minecraft client) {
-        if (!WaypointHud.dismissOnEscape()) client.displayInGameMenu();
+        if (!WaypointWorldPicker.INSTANCE.cancelBinding(client) && !WaypointHud.dismissOnEscape())
+            client.displayInGameMenu();
     }
 }

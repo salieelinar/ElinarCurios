@@ -13,6 +13,7 @@ import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -22,6 +23,7 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import elinarcurios.ElinarCurios;
+import elinarcurios.network.AeBackpackPacket;
 import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 import elinarcurios.util.DeArmorCompat;
@@ -60,6 +62,7 @@ public final class BackpackAbilityHandler {
         final EntityPlayer player = event.player;
         if (player == null || player.worldObj == null || player.isDead) return;
 
+        if (player instanceof EntityPlayerMP) AeBackpackPacket.process((EntityPlayerMP) player);
         final ItemStack bag = BagUtils.getWornInfiniteBackpack(player);
         if (bag == null) {
             // No bag: give everything back. Flight is only revoked when DE is not going to
@@ -82,6 +85,7 @@ public final class BackpackAbilityHandler {
         final int id = BagSettings.ITEM_MAGNET_RADIUS;
         final int radius = (int) BagSettings.clamp(id, BagSettings.getFloat(bag, id));
         if (radius == 0) return;
+        Long aeKey = BagSettings.getBoolean(bag, BagSettings.AE_PICKUP) ? BagSettings.aeKey(bag) : null;
 
         @SuppressWarnings("unchecked")
         final List<EntityItem> items = player.worldObj
@@ -102,6 +106,8 @@ public final class BackpackAbilityHandler {
             item.motionY = dy * scale;
             item.motionZ = dz * scale;
             item.velocityChanged = true;
+            if (aeKey != null) ((MagnetPickup) item)
+                .elinarcurios$attracted(player.getUniqueID(), bag, aeKey, item.ticksExisted + MAGNET_INTERVAL + 1);
         }
     }
 

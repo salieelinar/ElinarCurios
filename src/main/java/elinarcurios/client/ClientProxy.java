@@ -25,6 +25,7 @@ import elinarcurios.gui.GuiInfiniteBackpack;
 import elinarcurios.gui.GuiLunchBox;
 import elinarcurios.item.ItemElinarWand;
 import elinarcurios.network.BagOverlaySyncPacket;
+import elinarcurios.network.BagSettingsStatePacket;
 import elinarcurios.player.BagProperty;
 import elinarcurios.util.BagSettings;
 
@@ -57,6 +58,7 @@ public final class ClientProxy extends CommonProxy {
             MinecraftForgeClient.registerItemRenderer(ItemElinarWand.instance, new ElinarWandRenderer());
         }
         ClientRegistry.registerKeyBinding(KeyBindings.openBag);
+        ClientRegistry.registerKeyBinding(KeyBindings.aePickup);
         ClientRegistry.registerKeyBinding(KeyBindings.openBagOverlay);
         ClientRegistry.registerKeyBinding(KeyBindings.waypoints);
         ClientRegistry.registerKeyBinding(KeyBindings.honeycomb);
@@ -129,10 +131,17 @@ public final class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void refreshExtraConfigIfOpen() {
-        if (Minecraft.getMinecraft().currentScreen instanceof GuiInfiniteBackpack) {
-            ((GuiInfiniteBackpack) Minecraft.getMinecraft().currentScreen).refreshExtraConfig();
-        }
+    public void receiveBagSettings(net.minecraft.network.INetHandler connection, BagSettingsStatePacket state) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        mc.func_152344_a(() -> {
+            if (mc.getNetHandler() != connection || mc.thePlayer == null) return;
+            String feedback = state.apply(mc.thePlayer);
+            if (feedback != null && mc.currentScreen instanceof GuiInfiniteBackpack) {
+                GuiInfiniteBackpack screen = (GuiInfiniteBackpack) mc.currentScreen;
+                screen.refreshExtraConfig();
+                if (!feedback.isEmpty()) screen.showAeFeedback(feedback);
+            }
+        });
     }
 
     @Override

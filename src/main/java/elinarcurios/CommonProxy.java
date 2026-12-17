@@ -35,6 +35,7 @@ import elinarcurios.machine.ElinarChunkManager;
 import elinarcurios.machine.ElinarMachines;
 import elinarcurios.machine.MinerScheduler;
 import elinarcurios.meout.MEOutputFlushHandler;
+import elinarcurios.network.AeBackpackPacket;
 import elinarcurios.network.BagAppearancePacket;
 import elinarcurios.network.BagOverlayBuffPacket;
 import elinarcurios.network.BagOverlayClickPacket;
@@ -285,6 +286,7 @@ public class CommonProxy {
         net.registerMessage(WaypointPacket.Handler.class, WaypointPacket.class, ids[0]++, Side.SERVER);
         net.registerMessage(WaypointPacket.Receiver.class, WaypointPacket.Reply.class, ids[0]++, Side.CLIENT);
         net.registerMessage(QuickDepositPacket.class, QuickDepositPacket.Message.class, ids[0]++, Side.SERVER);
+        net.registerMessage(AeBackpackPacket.Handler.class, AeBackpackPacket.class, ids[0]++, Side.SERVER);
         FMLCommonHandler.instance()
             .bus()
             .register(new WaypointServer());
@@ -367,7 +369,7 @@ public class CommonProxy {
     public void applyBackpackClientFlight(final EntityPlayer player, final ItemStack bag) {}
 
     /** Server -> client refresh of the backpack's "extra config" page. */
-    public void refreshExtraConfigIfOpen() {}
+    public void receiveBagSettings(net.minecraft.network.INetHandler connection, BagSettingsStatePacket state) {}
 
     /** Server -> client floating backpack overlay snapshot (client-only implementation). */
     public void handleBagOverlaySync(final BagOverlaySyncPacket message) {}

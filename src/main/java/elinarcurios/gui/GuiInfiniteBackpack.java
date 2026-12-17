@@ -37,6 +37,7 @@ import org.lwjgl.opengl.GL12;
 import elinarcurios.ElinarCurios;
 import elinarcurios.client.HoneycombStyle;
 import elinarcurios.client.RenderItemInfinity;
+import elinarcurios.client.WaypointWorldPicker;
 import elinarcurios.gui.BackpackButton.Style;
 import elinarcurios.inventory.ContainerInfiniteBackpack;
 import elinarcurios.inventory.InventoryInfiniteBackpack;
@@ -64,6 +65,9 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     // Extra configuration overlay (movement / perception), opened from the top bar.
     private static final int BTN_EXTRA_CONFIG = 200;
     private static final int BTN_EXTRA_DONE = 201;
+    private static final int BTN_BIND_AE = 202;
+    private String aeFeedback = "";
+    private int aeFeedbackTicks;
     private static final int BTN_EXTRA_BASE = 300;
     private static final int BUTTONS_PER_SETTING = 4;
     private static final int BTN_EXTRA_PAGE_BASE = 500;
@@ -210,6 +214,15 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 15,
                 I18n.format("button.elinarcurios.extra.done"),
                 Style.ACTION));
+        buttonList.add(
+            new BackpackButton(
+                BTN_BIND_AE,
+                x + 351,
+                rowY(BagSettings.AE_PICKUP) + ROW_HEIGHT,
+                53,
+                12,
+                ui("ae.bind"),
+                Style.ACTION));
         for (int page = 1; page <= CONFIG_PAGE_SLOTS; page++) {
             boolean available = page <= ACTIVE_CONFIG_PAGES;
             BackpackButton tab = new BackpackButton(
@@ -276,7 +289,9 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private void refreshConfigVisibility() {
         for (Object o : buttonList) {
             final GuiButton b = (GuiButton) o;
-            if (b.id == BTN_EXTRA_DONE) {
+            if (b.id == BTN_BIND_AE) {
+                b.visible = extraConfigOpen && configPage == BagSettings.PAGE_EFFECTS;
+            } else if (b.id == BTN_EXTRA_DONE) {
                 b.visible = extraConfigOpen;
             } else if (b.id >= BTN_EXTRA_PAGE_BASE) {
                 b.visible = extraConfigOpen;
@@ -298,7 +313,6 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     public void refreshExtraConfig() {
         if (extraConfigOpen && configPage == BagSettings.PAGE_APPEARANCE) refreshConfigVisibility();
         ItemStack bag = getContainer().getBagStack();
-        boolean protection = BagSettings.getBoolean(bag, BagSettings.PROTECTION);
         for (Object o : buttonList) {
             final GuiButton b = (GuiButton) o;
             if (b.id < BTN_EXTRA_BASE || b.id >= BTN_EXTRA_PAGE_BASE) continue;
@@ -308,7 +322,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 int choice = (b.id - BTN_EXTRA_BASE) % BUTTONS_PER_SETTING;
                 ((BackpackButton) b).selected = BagSettings.getFloat(bag, settingId) == choice;
             } else if (b instanceof BackpackButton && BagSettings.isBoolean(settingId)) {
-                b.enabled = protection || !BagSettings.isProtectionOption(settingId);
+                b.enabled = BagSettings.editable(bag, settingId);
                 boolean enabled = BagSettings.getBoolean(bag, settingId);
                 ((BackpackButton) b).selected = enabled;
                 b.displayString = stateLabel(enabled);
@@ -444,6 +458,10 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             else changeWearState(EquipUnequipBagPacket.EQUIP);
         } else if (button.id == BTN_EXTRA_CONFIG) {
             setExtraConfigOpen(true);
+        } else if (button.id == BTN_BIND_AE) {
+            aeFeedbackTicks = 0;
+            selectedButton = null;
+            WaypointWorldPicker.INSTANCE.beginBinding(mc, this);
         } else if (button.id == BTN_EXTRA_DONE) {
             setExtraConfigOpen(false);
         } else if (button.id >= BTN_EXTRA_PAGE_BASE) {
@@ -670,13 +688,12 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             drawGroupTitle(BagSettings.MINE_LIGHT, "lighting");
         }
         final ItemStack bag = getContainer().getBagStack();
-        final boolean protection = BagSettings.getBoolean(bag, BagSettings.PROTECTION);
         for (int id = 0; id < BagSettings.COUNT; id++) {
             if (BagSettings.pageOf(id) != configPage || !BackpackBuffHandler.isAvailable(id)
                 || !BagSettings.visibleForModel(bag, id)) continue;
             int row = rowY(id);
             drawRect(x + 114, row - 1, x + 407, row + 12, (BagSettings.rowOf(id) % 2 == 0) ? 0xFF384C5F : 0xFF3D5164);
-            int ink = !protection && BagSettings.isProtectionOption(id) ? 0x96A6B4 : BackpackButton.INK;
+            int ink = BagSettings.editable(bag, id) ? BackpackButton.INK : 0x96A6B4;
             fontRendererObj.drawString(I18n.format(BagSettings.LANG_KEYS[id]), x + 119, row + 2, ink);
             if (id == BagSettings.HUD_COLOR) {
                 drawHoneycombOptions(bag, mouseX, mouseY);
@@ -694,6 +711,26 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                         row + 2,
                         BackpackButton.INK);
                 }
+            }
+        }
+        if (configPage == BagSettings.PAGE_EFFECTS) {
+            int row = rowY(BagSettings.AE_PICKUP) + ROW_HEIGHT;
+            drawRect(x + 114, row - 1, x + 407, row + 12, 0xFF384C5F);
+            fontRendererObj.drawString(ui("ae.station"), x + 119, row + 2, BackpackButton.INK);
+            Long key = BagSettings.aeKey(bag);
+            String label = key == null ? ui("ae.unbound") : "Key " + key;
+            fontRendererObj.drawString(
+                label,
+                x + 345 - fontRendererObj.getStringWidth(label),
+                row + 2,
+                key == null ? BackpackButton.MUTED : 0xB0EBD4);
+            if (aeFeedbackTicks > 0) {
+                fontRendererObj.drawSplitString(
+                    I18n.format("elinarcurios.ae." + aeFeedback),
+                    x + 119,
+                    row + 19,
+                    280,
+                    "bound".equals(aeFeedback) ? 0xB0EBD4 : 0xFFD09D);
             }
         }
         if (configPage == BagSettings.PAGE_PROTECTION) {
@@ -803,9 +840,15 @@ public final class GuiInfiniteBackpack extends GuiContainer {
         drawRect(x + fontRendererObj.getStringWidth(label) + 6, y + 4, panelX() + 406, y + 5, 0xFF637C90);
     }
 
+    public void showAeFeedback(String result) {
+        aeFeedback = result;
+        aeFeedbackTicks = 100;
+    }
+
     @Override
     public void updateScreen() {
         super.updateScreen();
+        if (aeFeedbackTicks > 0) aeFeedbackTicks--;
         if (extraConfigOpen) {
             refreshExtraConfig();
             if (valueEditor != null) valueEditor.updateCursorCounter();
@@ -815,7 +858,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     @Override
     public void onGuiClosed() {
         cancelValueEditor();
-        super.onGuiClosed();
+        if (!WaypointWorldPicker.INSTANCE.isBinding(this)) super.onGuiClosed();
     }
 
     @Override

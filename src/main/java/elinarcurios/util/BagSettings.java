@@ -75,7 +75,9 @@ public final class BagSettings {
     public static final int SPACE_SUIT = 43;
     public static final int PREVENT_DISARM = 44;
     public static final int BLOCK_CLEAR = 45;
-    public static final int COUNT = 46;
+    public static final int AE_PICKUP = 46;
+    public static final int COUNT = 47;
+    private static final String AE_KEY = "aeSecurityKey";
 
     /** The last detent has no distance cutoff. */
     public static int hudRange(float index) {
@@ -90,7 +92,7 @@ public final class BagSettings {
         "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds",
         "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws", "catHelmet",
         "protection", "damageImmunity", "deathImmunity", "cleanse", "extinguish", "clearWarp", "hazmat", "apiarist",
-        "spaceSuit", "preventDisarm", "blockClear" };
+        "spaceSuit", "preventDisarm", "blockClear", "aePickup" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -108,18 +110,19 @@ public final class BagSettings {
         "elinarcurios.config.catHelmet", "elinarcurios.config.protection", "elinarcurios.config.damageImmunity",
         "elinarcurios.config.deathImmunity", "elinarcurios.config.cleanse", "elinarcurios.config.extinguish",
         "elinarcurios.config.clearWarp", "elinarcurios.config.hazmat", "elinarcurios.config.apiarist",
-        "elinarcurios.config.spaceSuit", "elinarcurios.config.preventDisarm", "elinarcurios.config.blockClear" };
+        "elinarcurios.config.spaceSuit", "elinarcurios.config.preventDisarm", "elinarcurios.config.blockClear",
+        "elinarcurios.config.aePickup" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
         true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false,
         false, true, false, false, true, false, true, false, true, true, true, true, true, true, true, true, true, true,
-        true };
+        true, true };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
-        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F,
-        1F };
+        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F,
+        0F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
         10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F, 1F, 1F, 1F, 1F, 1F, 1F,
-        1F, 1F, 1F, 1F, 1F };
+        1F, 1F, 1F, 1F, 1F, 1F };
 
     private BagSettings() {}
 
@@ -141,7 +144,7 @@ public final class BagSettings {
         if (id >= 0 && id <= NODES) return 1;
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
         if (id >= PROTECTION && id <= BLOCK_CLEAR) return PAGE_PROTECTION;
-        if (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS) return PAGE_EFFECTS;
+        if (id == AE_PICKUP || (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS)) return PAGE_EFFECTS;
         if (id >= HUD_RANGE && id <= HUD_COLOR) return PAGE_WAYPOINTS;
         if (id >= SHOW_BACKPACK && id <= CAT_HELMET) return PAGE_APPEARANCE;
         return 0;
@@ -153,6 +156,7 @@ public final class BagSettings {
         if (page == 1) return id;
         if (page == 2) return id - HEALTH_BONUS;
         if (page == PAGE_PROTECTION) return id - PROTECTION;
+        if (id == AE_PICKUP) return TOSS_DELAY_SECONDS - BUFF_WELL_FED + 1;
         if (page == PAGE_EFFECTS) return id - BUFF_WELL_FED;
         if (page == PAGE_WAYPOINTS) return id - HUD_RANGE;
         if (page == PAGE_APPEARANCE) return Math.min(2, id - SHOW_BACKPACK);
@@ -200,10 +204,30 @@ public final class BagSettings {
         return root.getCompoundTag(TAG_SETTINGS);
     }
 
+    // The station serial can be negative or zero. Never put it through the float settings array.
+    public static Long aeKey(ItemStack bag) {
+        NBTTagCompound tag = peekTag(bag);
+        return tag != null && tag.hasKey(AE_KEY, NBT.TAG_LONG) ? tag.getLong(AE_KEY) : null;
+    }
+
+    public static void setAeKey(ItemStack bag, Long key) {
+        if (key != null) getTag(bag).setLong(AE_KEY, key);
+        else if (peekTag(bag) != null) {
+            getTag(bag).removeTag(AE_KEY);
+            getTag(bag).removeTag(KEYS[AE_PICKUP]);
+        }
+    }
+
+    public static boolean editable(ItemStack bag, int id) {
+        if (id == AE_PICKUP) return aeKey(bag) != null;
+        return !isProtectionOption(id) || getBoolean(bag, PROTECTION);
+    }
+
     public static float getFloat(final ItemStack stack, final int id) {
         if (id < 0 || id >= COUNT) return 0F;
         final NBTTagCompound tag = peekTag(stack);
         if (tag == null || !tag.hasKey(KEYS[id])) return DEFAULTS[id];
+        if (id == AE_PICKUP && !tag.hasKey(AE_KEY, NBT.TAG_LONG)) return 0F;
         // Booleans are stored as NBT booleans (byte tags); reading them with getFloat would
         // throw a ClassCastException, so they take a separate path.
         if (isBoolean(id)) return tag.getBoolean(KEYS[id]) ? 1F : 0F;
@@ -230,6 +254,7 @@ public final class BagSettings {
     /** Writes a value (clamped to its range). Returns the value actually stored. */
     public static float set(final ItemStack stack, final int id, float value) {
         if (stack == null || id < 0 || id >= COUNT) return 0F;
+        if (id == AE_PICKUP && aeKey(stack) == null) return 0F;
         value = clamp(id, value);
         if (isBoolean(id)) getTag(stack).setBoolean(KEYS[id], value != 0F);
         else getTag(stack).setFloat(KEYS[id], value);

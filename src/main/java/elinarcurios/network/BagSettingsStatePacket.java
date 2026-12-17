@@ -1,13 +1,16 @@
 package elinarcurios.network;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 
+import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import elinarcurios.ElinarCurios;
 import elinarcurios.inventory.ContainerInfiniteBackpack;
 import elinarcurios.util.BagSettings;
+import elinarcurios.util.BagUtils;
 import io.netty.buffer.ByteBuf;
 
 /** Server -> client: acknowledge settings for the backpack window that sent the edit. */
@@ -15,12 +18,16 @@ public class BagSettingsStatePacket implements IMessage {
 
     private float[] values = new float[BagSettings.COUNT];
     private int windowId;
+    private Long aeKey;
+    private String feedback = "";
 
     public BagSettingsStatePacket() {}
 
-    public BagSettingsStatePacket(int windowId, final float[] values) {
+    public BagSettingsStatePacket(int windowId, ItemStack bag, String feedback) {
         this.windowId = windowId;
-        this.values = values;
+        this.values = BagSettings.readAll(bag);
+        this.aeKey = BagSettings.aeKey(bag);
+        this.feedback = feedback;
     }
 
     @Override
@@ -32,6 +39,10 @@ public class BagSettingsStatePacket implements IMessage {
             if (i < values.length) values[i] = value;
         }
         windowId = buf.isReadable() ? buf.readUnsignedByte() : -1;
+        if (buf.isReadable()) {
+            aeKey = buf.readBoolean() ? buf.readLong() : null;
+            feedback = ByteBufUtils.readUTF8String(buf);
+        }
     }
 
     @Override
@@ -39,6 +50,26 @@ public class BagSettingsStatePacket implements IMessage {
         buf.writeByte(BagSettings.COUNT);
         for (int i = 0; i < BagSettings.COUNT; i++) buf.writeFloat(values[i]);
         buf.writeByte(windowId);
+        buf.writeBoolean(aeKey != null);
+        if (aeKey != null) buf.writeLong(aeKey);
+        ByteBufUtils.writeUTF8String(buf, feedback);
+    }
+
+    public String apply(EntityPlayer player) {
+        // Window zero is reserved for an out-of-GUI hotkey update, always for the worn bag.
+        ItemStack bag;
+        if (windowId == 0) {
+            bag = BagUtils.getWornInfiniteBackpack(player);
+        } else {
+            if (!(player.openContainer instanceof ContainerInfiniteBackpack)) return null;
+            ContainerInfiniteBackpack window = (ContainerInfiniteBackpack) player.openContainer;
+            if (windowId >= 0 && window.windowId != windowId) return null;
+            bag = window.getBagStack();
+        }
+        if (bag == null) return null;
+        BagSettings.setAeKey(bag, aeKey);
+        BagSettings.writeAll(bag, values);
+        return feedback;
     }
 
     public static class Handler implements IMessageHandler<BagSettingsStatePacket, IMessage> {
@@ -46,14 +77,7 @@ public class BagSettingsStatePacket implements IMessage {
         @Override
         public IMessage onMessage(final BagSettingsStatePacket message, final MessageContext ctx) {
             if (!ctx.side.isClient()) return null;
-            final EntityPlayer player = ElinarCurios.proxy.getEntityPlayerFromContext(ctx);
-            if (player == null || !(player.openContainer instanceof ContainerInfiniteBackpack)) return null;
-            ContainerInfiniteBackpack window = (ContainerInfiniteBackpack) player.openContainer;
-            // A delayed reply for a held bag must never overwrite the worn bag.
-            if (message.windowId >= 0 && window.windowId != message.windowId) return null;
-            BagSettings.writeAll(window.getBagStack(), message.values);
-
-            ElinarCurios.proxy.refreshExtraConfigIfOpen();
+            ElinarCurios.proxy.receiveBagSettings(ctx.netHandler, message);
             return null;
         }
     }

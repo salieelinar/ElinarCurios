@@ -6,6 +6,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import elinarcurios.ElinarCurios;
+import elinarcurios.inventory.ContainerInfiniteBackpack;
 import elinarcurios.inventory.ContainerMultiPage;
 import io.netty.buffer.ByteBuf;
 
@@ -32,6 +33,11 @@ public class RequestCurrentPagePacket implements IMessageHandler<RequestCurrentP
             if (!(player.openContainer instanceof ContainerMultiPage)) return null;
             final ContainerMultiPage container = (ContainerMultiPage) player.openContainer;
             ElinarCurios.networkWrapper.sendTo(new CurrentPagePacket(container.getCurrentPage()), player);
+            if (container instanceof ContainerInfiniteBackpack && container.canInteractWith(player)) {
+                ContainerInfiniteBackpack bag = (ContainerInfiniteBackpack) container;
+                ElinarCurios.networkWrapper
+                    .sendTo(new BagSettingsStatePacket(bag.windowId, bag.getBagStack(), ""), player);
+            }
         }
         return null;
     }

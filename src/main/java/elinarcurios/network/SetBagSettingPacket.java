@@ -30,7 +30,7 @@ public class SetBagSettingPacket implements IMessageHandler<SetBagSettingPacket.
         if (!ItemInfiniteBackpack.isInfiniteBackpack(bag) || !container.canInteractWith(player)
             || !Float.isFinite(message.value)) return null;
 
-        if (!BagSettings.isProtectionOption(message.settingId) || BagSettings.getBoolean(bag, BagSettings.PROTECTION)) {
+        if (BagSettings.editable(bag, message.settingId)) {
             float previous = BagSettings.getFloat(bag, message.settingId);
             float stored = BagSettings.set(bag, message.settingId, message.value);
             if (stored != previous && BagSettings.pageOf(message.settingId) == BagSettings.PAGE_APPEARANCE
@@ -40,8 +40,7 @@ public class SetBagSettingPacket implements IMessageHandler<SetBagSettingPacket.
             final BackpackBuffHandler buffHandler = BackpackBuffHandler.getInstance();
             if (buffHandler != null) buffHandler.applySetting(player, bag, message.settingId);
         }
-        ElinarCurios.networkWrapper
-            .sendTo(new BagSettingsStatePacket(container.windowId, BagSettings.readAll(bag)), player);
+        ElinarCurios.networkWrapper.sendTo(new BagSettingsStatePacket(container.windowId, bag, ""), player);
         return null;
     }
 
