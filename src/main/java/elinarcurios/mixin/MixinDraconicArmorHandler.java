@@ -10,16 +10,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import cpw.mods.fml.common.gameevent.TickEvent;
+import com.brandon3055.draconicevolution.common.items.armor.ArmorSummary;
+
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 
 /**
- * Draconic Evolution co-existence: while the Infinite Backpack is worn, DE's armour handler goes
- * dormant. Without this the DE shield would still drain its points and play hit sounds on every
- * attack (the backpack cancels the damage later in the pipe), its death handler would overwrite
- * the health value, and its movement handling would fight the backpack's settings (flight speed,
- * double jump, x25 mining, step height). Taking the backpack off lets DE take over again on the
- * next tick.
+ * DE handles shield recharge and movement in separate calls from the same tick handler. Let the
+ * shield work when backpack damage immunity is off, without stacking flight or movement effects.
  */
 @Pseudo
 @Mixin(targets = "com.brandon3055.draconicevolution.common.items.armor.CustomArmorHandler", remap = false)
@@ -28,7 +26,7 @@ public abstract class MixinDraconicArmorHandler {
     @Inject(require = 0, method = "onLivingAttack", at = @At("HEAD"), cancellable = true)
     private void elinarcurios$skipDraconicAttack(final LivingAttackEvent event, final CallbackInfo ci) {
         if (event.entityLiving instanceof EntityPlayer
-            && BagUtils.isWearingInfiniteBackpack((EntityPlayer) event.entityLiving)) {
+            && BagUtils.hasProtection((EntityPlayer) event.entityLiving, BagSettings.DAMAGE_IMMUNITY)) {
             ci.cancel();
         }
     }
@@ -36,15 +34,18 @@ public abstract class MixinDraconicArmorHandler {
     @Inject(require = 0, method = "onLivingDeath", at = @At("HEAD"), cancellable = true)
     private void elinarcurios$skipDraconicDeath(final LivingDeathEvent event, final CallbackInfo ci) {
         if (event.entityLiving instanceof EntityPlayer
-            && BagUtils.isWearingInfiniteBackpack((EntityPlayer) event.entityLiving)) {
+            && BagUtils.hasProtection((EntityPlayer) event.entityLiving, BagSettings.DEATH_IMMUNITY)) {
             ci.cancel();
         }
     }
 
-    @Inject(require = 0, method = "onPlayerTick", at = @At("HEAD"), cancellable = true)
-    private void elinarcurios$skipDraconicTick(final TickEvent.PlayerTickEvent event, final CallbackInfo ci) {
-        if (event.player != null && BagUtils.isWearingInfiniteBackpack(event.player)) {
-            ci.cancel();
-        }
+    @Inject(require = 0, method = "tickShield", at = @At("HEAD"), cancellable = true)
+    private void elinarcurios$skipShield(ArmorSummary armor, EntityPlayer player, CallbackInfo ci) {
+        if (BagUtils.hasProtection(player, BagSettings.DAMAGE_IMMUNITY)) ci.cancel();
+    }
+
+    @Inject(require = 0, method = "tickArmorEffects", at = @At("HEAD"), cancellable = true)
+    private void elinarcurios$skipArmorEffects(ArmorSummary armor, EntityPlayer player, CallbackInfo ci) {
+        if (player != null && BagUtils.isWearingInfiniteBackpack(player)) ci.cancel();
     }
 }

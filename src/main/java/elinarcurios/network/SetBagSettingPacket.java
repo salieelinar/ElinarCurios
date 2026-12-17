@@ -30,14 +30,16 @@ public class SetBagSettingPacket implements IMessageHandler<SetBagSettingPacket.
         if (!ItemInfiniteBackpack.isInfiniteBackpack(bag) || !container.canInteractWith(player)
             || !Float.isFinite(message.value)) return null;
 
-        float previous = BagSettings.getFloat(bag, message.settingId);
-        float stored = BagSettings.set(bag, message.settingId, message.value);
-        if (stored != previous && BagSettings.pageOf(message.settingId) == 5
-            && bag == BagUtils.getWornInfiniteBackpack(player)) {
-            BagUtils.notifyTrackingPlayers(player);
+        if (!BagSettings.isProtectionOption(message.settingId) || BagSettings.getBoolean(bag, BagSettings.PROTECTION)) {
+            float previous = BagSettings.getFloat(bag, message.settingId);
+            float stored = BagSettings.set(bag, message.settingId, message.value);
+            if (stored != previous && BagSettings.pageOf(message.settingId) == BagSettings.PAGE_APPEARANCE
+                && bag == BagUtils.getWornInfiniteBackpack(player)) {
+                BagUtils.notifyTrackingPlayers(player);
+            }
+            final BackpackBuffHandler buffHandler = BackpackBuffHandler.getInstance();
+            if (buffHandler != null) buffHandler.applySetting(player, bag, message.settingId);
         }
-        final BackpackBuffHandler buffHandler = BackpackBuffHandler.getInstance();
-        if (buffHandler != null) buffHandler.applySetting(player, bag, message.settingId);
         ElinarCurios.networkWrapper
             .sendTo(new BagSettingsStatePacket(container.windowId, BagSettings.readAll(bag)), player);
         return null;

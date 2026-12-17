@@ -2,10 +2,15 @@ package elinarcurios.player;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.common.IExtendedEntityProperties;
+
+import elinarcurios.inventory.ContainerInfiniteBackpack;
+import elinarcurios.item.ItemInfiniteBackpack;
 
 /**
  * Player property holding the worn Infinite Backpack.
@@ -38,8 +43,10 @@ public class BagProperty implements IExtendedEntityProperties {
     @Override
     public void loadNBTData(final NBTTagCompound compound) {
         if (compound == null) return;
-        setWearable(
-            compound.hasKey("wearable") ? ItemStack.loadItemStackFromNBT(compound.getCompoundTag("wearable")) : null);
+        // Client snapshots may clear the slot. A partial player NBT reload on the server may not.
+        if (wearable != null && player instanceof EntityPlayerMP) return;
+        wearable = compound.hasKey("wearable") ? ItemStack.loadItemStackFromNBT(compound.getCompoundTag("wearable"))
+            : null;
     }
 
     @Override
@@ -47,8 +54,29 @@ public class BagProperty implements IExtendedEntityProperties {
         this.player = (EntityPlayer) entity;
     }
 
-    public void setWearable(final ItemStack wearable) {
-        this.wearable = wearable;
+    public boolean equipCopy(ItemStack stack) {
+        if (wearable != null || !ItemInfiniteBackpack.isInfiniteBackpack(stack)) return false;
+        wearable = stack.copy();
+        return true;
+    }
+
+    /** Only the owner interacting with this worn stack can vacate a live server slot. */
+    public boolean returnToOwner(EntityPlayer owner) {
+        if (owner != player || !(owner instanceof EntityPlayerMP)
+            || owner.isDead
+            || owner.getHealth() <= 0
+            || wearable == null
+            || !(owner.openContainer instanceof ContainerInfiniteBackpack)) return false;
+        ContainerInfiniteBackpack window = (ContainerInfiniteBackpack) owner.openContainer;
+        if (window.getBagStack() != wearable || !window.canInteractWith(owner)) return false;
+        int slot = owner.inventory.getFirstEmptyStack();
+        if (slot < 0) {
+            owner.addChatComponentMessage(new ChatComponentTranslation("elinarcurios:messages.bag_full"));
+            return false;
+        }
+        owner.inventory.setInventorySlotContents(slot, wearable);
+        wearable = null;
+        return true;
     }
 
     public ItemStack getWearable() {

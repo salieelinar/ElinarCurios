@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 
 /**
@@ -64,6 +65,6 @@ public abstract class MixinArmorApiaristHelper {
     }
 
     private static boolean isBackpackWearer(final EntityLivingBase entity) {
-        return entity instanceof EntityPlayer && BagUtils.isWearingInfiniteBackpack((EntityPlayer) entity);
+        return entity instanceof EntityPlayer && BagUtils.hasProtection((EntityPlayer) entity, BagSettings.APIARIST);
     }
 }

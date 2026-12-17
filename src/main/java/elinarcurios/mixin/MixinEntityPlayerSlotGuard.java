@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import elinarcurios.Config;
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 import elinarcurios.util.DisarmGuard;
 
@@ -31,7 +32,7 @@ public abstract class MixinEntityPlayerSlotGuard {
         if (!Config.protectInfiniteBackpack) return;
         if (slot != 0 || stack != null) return;
         final EntityPlayer self = (EntityPlayer) (Object) this;
-        if (!BagUtils.isWearingInfiniteBackpack(self)) return;
+        if (!BagUtils.hasProtection(self, BagSettings.PREVENT_DISARM)) return;
         if (DisarmGuard.consume(self)) ci.cancel();
     }
 }

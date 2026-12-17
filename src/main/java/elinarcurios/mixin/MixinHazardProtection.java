@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 import gregtech.api.hazards.Hazard;
 import gregtech.api.hazards.HazardProtection;
@@ -23,7 +24,7 @@ public abstract class MixinHazardProtection {
     @Inject(method = "isWearingFullHazmatAgainst", at = @At("HEAD"), cancellable = true)
     private static void elinarcurios$backpackIsFullHazmat(final EntityLivingBase entity, final Hazard hazard,
         final CallbackInfoReturnable<Boolean> cir) {
-        if (entity instanceof EntityPlayer && BagUtils.isWearingInfiniteBackpack((EntityPlayer) entity)) {
+        if (entity instanceof EntityPlayer && BagUtils.hasProtection((EntityPlayer) entity, BagSettings.HAZMAT)) {
             cir.setReturnValue(Boolean.TRUE);
         }
     }

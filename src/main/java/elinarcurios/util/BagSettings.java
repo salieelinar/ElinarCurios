@@ -11,13 +11,15 @@ import elinarcurios.item.ItemInfiniteBackpack;
  * bag NBT.
  *
  * <p>
- * Settings 0-11 are the original movement/perception page (page 1); 12-21 are the health + potion
- * page 2 (2 custom health values, 7 potion buffs and the miner light). Page 3 contains passive effects,
- * page 4 contains waypoint settings and page 5 controls the complete Fantasy Cat suit.
+ * Setting IDs are also wire indices. Append new IDs, even when inserting a page in the middle.
  */
 public final class BagSettings {
 
     public static final String TAG_SETTINGS = "settings";
+    public static final int PAGE_PROTECTION = 3;
+    public static final int PAGE_EFFECTS = 4;
+    public static final int PAGE_WAYPOINTS = 5;
+    public static final int PAGE_APPEARANCE = 6;
 
     // Page 1: movement / perception.
     public static final int FLIGHT = 0;
@@ -45,7 +47,7 @@ public final class BagSettings {
     public static final int BUFF_VIS_REGEN = 20;
     public static final int MINE_LIGHT = 21;
 
-    // Page 3: passive effects.
+    // Passive effects.
     public static final int BUFF_WELL_FED = 22;
     public static final int BUFF_VAMPIRIC_AURA = 23;
     public static final int BUFF_SOUL_CROSS = 24;
@@ -60,7 +62,20 @@ public final class BagSettings {
     public static final int CAT_MODEL = 32;
     public static final int CAT_PAWS = 33;
     public static final int CAT_HELMET = 34;
-    public static final int COUNT = 35;
+
+    // Page 3. Missing keys preserve the protections of existing bags. Death retention has no setting.
+    public static final int PROTECTION = 35;
+    public static final int DAMAGE_IMMUNITY = 36;
+    public static final int DEATH_IMMUNITY = 37;
+    public static final int CLEANSE = 38;
+    public static final int EXTINGUISH = 39;
+    public static final int CLEAR_WARP = 40;
+    public static final int HAZMAT = 41;
+    public static final int APIARIST = 42;
+    public static final int SPACE_SUIT = 43;
+    public static final int PREVENT_DISARM = 44;
+    public static final int BLOCK_CLEAR = 45;
+    public static final int COUNT = 46;
 
     /** The last detent has no distance cutoff. */
     public static int hudRange(float index) {
@@ -73,8 +88,9 @@ public final class BagSettings {
         "jump", "hillStep", "mineBoost", "naturalist", "reveal", "nodes", "healthBonus", "healthRegen",
         "buffResistance", "buffAbsorption", "buffHaste", "buffStrength", "buffJump", "buffReflect", "buffVisRegen",
         "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds",
-        "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws",
-        "catHelmet" };
+        "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws", "catHelmet",
+        "protection", "damageImmunity", "deathImmunity", "cleanse", "extinguish", "clearWarp", "hazmat", "apiarist",
+        "spaceSuit", "preventDisarm", "blockClear" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -89,15 +105,21 @@ public final class BagSettings {
         "elinarcurios.config.itemMagnetRadius", "elinarcurios.config.tossDelaySeconds", "elinarcurios.config.hudRange",
         "elinarcurios.config.hudIdleMarkers", "elinarcurios.config.hudTransparency", "elinarcurios.config.hudColor",
         "elinarcurios.config.showBackpack", "elinarcurios.config.catModel", "elinarcurios.config.catPaws",
-        "elinarcurios.config.catHelmet" };
+        "elinarcurios.config.catHelmet", "elinarcurios.config.protection", "elinarcurios.config.damageImmunity",
+        "elinarcurios.config.deathImmunity", "elinarcurios.config.cleanse", "elinarcurios.config.extinguish",
+        "elinarcurios.config.clearWarp", "elinarcurios.config.hazmat", "elinarcurios.config.apiarist",
+        "elinarcurios.config.spaceSuit", "elinarcurios.config.preventDisarm", "elinarcurios.config.blockClear" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
         true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false,
-        false, true, false, false, true, false, true, false };
+        false, true, false, false, true, false, true, false, true, true, true, true, true, true, true, true, true, true,
+        true };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
-        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F };
+        0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F,
+        1F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
-        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F };
+        10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F, 1F, 1F, 1F, 1F, 1F, 1F,
+        1F, 1F, 1F, 1F, 1F };
 
     private BagSettings() {}
 
@@ -118,9 +140,10 @@ public final class BagSettings {
     public static int pageOf(final int id) {
         if (id >= 0 && id <= NODES) return 1;
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
-        if (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS) return 3;
-        if (id >= HUD_RANGE && id <= HUD_COLOR) return 4;
-        if (id >= SHOW_BACKPACK && id <= CAT_HELMET) return 5;
+        if (id >= PROTECTION && id <= BLOCK_CLEAR) return PAGE_PROTECTION;
+        if (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS) return PAGE_EFFECTS;
+        if (id >= HUD_RANGE && id <= HUD_COLOR) return PAGE_WAYPOINTS;
+        if (id >= SHOW_BACKPACK && id <= CAT_HELMET) return PAGE_APPEARANCE;
         return 0;
     }
 
@@ -129,13 +152,23 @@ public final class BagSettings {
         final int page = pageOf(id);
         if (page == 1) return id;
         if (page == 2) return id - HEALTH_BONUS;
-        if (page == 3) return id - BUFF_WELL_FED;
-        if (page == 4) return id - HUD_RANGE;
-        if (page == 5) return Math.min(2, id - SHOW_BACKPACK);
+        if (page == PAGE_PROTECTION) return id - PROTECTION;
+        if (page == PAGE_EFFECTS) return id - BUFF_WELL_FED;
+        if (page == PAGE_WAYPOINTS) return id - HUD_RANGE;
+        if (page == PAGE_APPEARANCE) return Math.min(2, id - SHOW_BACKPACK);
         return 0;
     }
 
-    /** True for page 2/3 settings that are implemented as a potion effect. */
+    public static boolean isProtectionOption(int id) {
+        return id > PROTECTION && id <= BLOCK_CLEAR;
+    }
+
+    /** The master masks individual preferences without changing the saved values. */
+    public static boolean hasProtection(ItemStack bag, int id) {
+        return bag != null && isProtectionOption(id) && getBoolean(bag, PROTECTION) && getBoolean(bag, id);
+    }
+
+    /** True for settings that are implemented as a potion effect. */
     public static boolean isBuffSetting(final int id) {
         return id >= BUFF_RESISTANCE && id <= BUFF_SOUL_CROSS && id != MINE_LIGHT;
     }

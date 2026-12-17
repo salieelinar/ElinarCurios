@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 
 /**
@@ -37,7 +38,7 @@ public final class GSSpaceSuitCompat {
     public static boolean wearingBackpackHere(final EntityLivingBase fallback) {
         EntityLivingBase entity = CURRENT.get();
         if (entity == null) entity = fallback;
-        return entity instanceof EntityPlayer && BagUtils.isWearingInfiniteBackpack((EntityPlayer) entity);
+        return entity instanceof EntityPlayer && BagUtils.hasProtection((EntityPlayer) entity, BagSettings.SPACE_SUIT);
     }
 
     public static int originalCount(final ItemStack helmet, final ItemStack chest, final ItemStack leggings,

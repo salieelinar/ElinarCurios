@@ -13,7 +13,7 @@ import cpw.mods.fml.relauncher.ReflectionHelper;
 import elinarcurios.player.BackpackBuffHandler;
 
 /**
- * Removes every negative potion effect from a player and puts out the fire.
+ * Removes negative potion effects from a player. Extinguishing is a separate option.
  *
  * <p>
  * Modelled on Draconic Evolution's {@code DraconicArmor.clearNegativeEffects}: 1.7.10 exposes the
@@ -35,8 +35,6 @@ public final class StatusCleanse {
     /** Called every 20 ticks (server side) while the backpack is worn. */
     public static void cleanse(final EntityPlayer player) {
         if (player == null || player.worldObj == null || player.worldObj.isRemote) return;
-        if (player.isBurning()) player.extinguish();
-
         final List<PotionEffect> effects = new ArrayList<PotionEffect>(player.getActivePotionEffects());
         for (final PotionEffect effect : effects) {
             if (effect == null) continue;

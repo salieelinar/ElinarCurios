@@ -31,6 +31,7 @@ import elinarcurios.ElinarCurios;
 import elinarcurios.compat.WitcheryPowerCompat;
 import elinarcurios.item.ItemInfiniteBackpack;
 import elinarcurios.network.BagAppearancePacket;
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 import elinarcurios.util.DisarmGuard;
 import elinarcurios.util.DragonBuffs;
@@ -121,10 +122,8 @@ public class PlayerEventHandler {
             BagProperty.register(event.entityPlayer);
             fresh = BagProperty.get(event.entityPlayer);
         }
-        if (original != null && original.getWearable() != null && fresh != null) {
-            fresh.setWearable(
-                original.getWearable()
-                    .copy());
+        // This equipment slot survives real deaths even with every protection switched off.
+        if (original != null && fresh != null && fresh.equipCopy(original.getWearable())) {
             BagUtils.syncWornBagToClient(event.entityPlayer);
         }
         restoreSavedBags(event.entityPlayer);
@@ -138,6 +137,9 @@ public class PlayerEventHandler {
         if (event.phase != TickEvent.Phase.START) return;
         final EntityPlayer player = event.player;
         if (player == null || player.worldObj == null || player.isDead) return;
+        if (player instanceof EntityPlayerMP && player.ticksExisted % 20 == 0 && player.getHealth() > 0) {
+            restoreSavedBags(player);
+        }
         final ItemStack worn = BagUtils.getWornInfiniteBackpack(player);
         // Witchery soft link: publish the wearer as an altar power source while the bag is worn. The
         // guard lives at this call site, so the compat class is not loaded when Witchery is absent.
@@ -150,18 +152,21 @@ public class PlayerEventHandler {
         // client re-applies it too. Server-side packets alone can leave the local effect to expire
         // (the player sees the backpack's Night Vision "switched off").
         DragonBuffs.apply(player, worn);
-        if (player.worldObj.isRemote) return;
+        if (player.worldObj.isRemote || !BagSettings.getBoolean(worn, BagSettings.PROTECTION)) return;
 
         // A mod that sets health to 0 without calling onDeath would otherwise leave a living corpse.
-        if (Config.clampZeroHealth && player.getHealth() <= 0.0F) {
+        if (Config.clampZeroHealth && player.getHealth() <= 0.0F
+            && BagSettings.getBoolean(worn, BagSettings.DEATH_IMMUNITY)) {
             player.setHealth(1.0F);
         }
 
         if (player.ticksExisted % 20 != 0) return;
         if (Config.cleanseNegativeEffects) {
-            StatusCleanse.cleanse(player);
+            if (BagSettings.getBoolean(worn, BagSettings.EXTINGUISH) && player.isBurning()) player.extinguish();
+            if (BagSettings.getBoolean(worn, BagSettings.CLEANSE)) StatusCleanse.cleanse(player);
         }
-        if (Config.clearThaumWarp && Loader.isModLoaded("Thaumcraft")) {
+        if (Config.clearThaumWarp && BagSettings.getBoolean(worn, BagSettings.CLEAR_WARP)
+            && Loader.isModLoaded("Thaumcraft")) {
             ThaumWarpSupport.clear(player);
         }
     }
@@ -171,14 +176,15 @@ public class PlayerEventHandler {
     // Forge events instead of the original Entity.invulnerable mixin — same coverage,
     // since vanilla invulnerability only guards Entity.attackEntityFrom as well).
 
-    private static boolean isProtected(final EntityPlayer player) {
-        return !player.worldObj.isRemote && BagUtils.isWearingInfiniteBackpack(player);
+    private static boolean isProtected(final EntityPlayer player, int id) {
+        return !player.worldObj.isRemote && BagUtils.hasProtection(player, id);
     }
 
     /** Cancel all damage before knockback/fire are applied (like Entity.invulnerable). */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onLivingAttack(final LivingAttackEvent event) {
-        if (event.entityLiving instanceof EntityPlayer && isProtected((EntityPlayer) event.entityLiving)) {
+        if (event.entityLiving instanceof EntityPlayer
+            && isProtected((EntityPlayer) event.entityLiving, BagSettings.DAMAGE_IMMUNITY)) {
             event.setCanceled(true);
         }
     }
@@ -186,7 +192,8 @@ public class PlayerEventHandler {
     /** Belt-and-suspenders: also cancel damage that reaches the final settlement step. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onLivingHurt(final LivingHurtEvent event) {
-        if (event.entityLiving instanceof EntityPlayer && isProtected((EntityPlayer) event.entityLiving)) {
+        if (event.entityLiving instanceof EntityPlayer
+            && isProtected((EntityPlayer) event.entityLiving, BagSettings.DAMAGE_IMMUNITY)) {
             event.setCanceled(true);
         }
     }
@@ -194,7 +201,8 @@ public class PlayerEventHandler {
     /** Prevent death while worn (replaces the ring's isDead=false resurrection). */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onLivingDeath(final LivingDeathEvent event) {
-        if (event.entityLiving instanceof EntityPlayer && isProtected((EntityPlayer) event.entityLiving)) {
+        if (event.entityLiving instanceof EntityPlayer
+            && isProtected((EntityPlayer) event.entityLiving, BagSettings.DEATH_IMMUNITY)) {
             event.setCanceled(true);
             event.entityLiving.setHealth(Math.max(event.entityLiving.getHealth(), 1.0F));
         }
@@ -208,9 +216,9 @@ public class PlayerEventHandler {
      * re-delivered on respawn by {@link #restoreSavedBags(EntityPlayer)} through the Forge-persisted
      * PlayerPersisted tag.
      */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onPlayerDrops(final PlayerDropsEvent event) {
-        if (!Config.protectInfiniteBackpack) return;
+        // Carried backpacks are always rescued too. There is deliberately no writable retention flag.
         final EntityPlayer player = event.entityPlayer;
         if (player == null || player.worldObj == null || player.worldObj.isRemote) return;
 
@@ -239,7 +247,7 @@ public class PlayerEventHandler {
 
         final EntityPlayer target = resolveClearTarget(event);
         if (target == null || target.worldObj == null || target.worldObj.isRemote) return;
-        if (!BagUtils.isWearingInfiniteBackpack(target)) return;
+        if (!BagUtils.hasProtection(target, BagSettings.BLOCK_CLEAR)) return;
 
         event.setCanceled(true);
         event.sender
@@ -253,7 +261,7 @@ public class PlayerEventHandler {
      */
     @SubscribeEvent
     public void onEntityItemJoin(final EntityJoinWorldEvent event) {
-        if (event.world == null || event.world.isRemote) return;
+        if (!Config.protectInfiniteBackpack || event.world == null || event.world.isRemote) return;
         if (!(event.entity instanceof EntityItem)) return;
         final EntityItem item = (EntityItem) event.entity;
         final ItemStack stack = item.getEntityItem();
@@ -264,11 +272,10 @@ public class PlayerEventHandler {
         final List players = event.world.playerEntities;
         for (int i = 0; i < players.size(); i++) {
             final EntityPlayer player = (EntityPlayer) players.get(i);
-            if (!BagUtils.isWearingInfiniteBackpack(player)) continue;
             final ItemStack held = player.getHeldItem();
             if (held == null || !ItemStack.areItemStacksEqual(held, stack)) continue;
             final double distance = item.getDistanceSq(player.posX, player.posY, player.posZ);
-            if (distance < nearestDistance) {
+            if (distance < nearestDistance && BagUtils.hasProtection(player, BagSettings.PREVENT_DISARM)) {
                 nearestDistance = distance;
                 nearest = player;
             }
@@ -314,16 +321,21 @@ public class PlayerEventHandler {
         if (!persisted.hasKey(NBT_SAVED_BAGS, 9)) return;
 
         final NBTTagList list = persisted.getTagList(NBT_SAVED_BAGS, 10);
-        for (int i = 0; i < list.tagCount(); i++) {
-            final ItemStack stack = ItemStack.loadItemStackFromNBT(list.getCompoundTagAt(i));
-            if (stack == null) continue;
-            if (!player.inventory.addItemStackToInventory(stack)) {
-                player.dropPlayerItemWithRandomChoice(stack, false);
+        // A full inventory must not turn a saved bag into a world drop (or void it in creative).
+        // Leave any remainder in PlayerPersisted until the next retry, even across logouts.
+        boolean restored = false;
+        while (list.tagCount() > 0) {
+            int slot = player.inventory.getFirstEmptyStack();
+            if (slot < 0) break;
+            ItemStack stack = ItemStack.loadItemStackFromNBT(list.getCompoundTagAt(0));
+            if (stack != null) {
+                player.inventory.setInventorySlotContents(slot, stack);
+                restored = true;
             }
+            list.removeTag(0);
         }
-        persisted.removeTag(NBT_SAVED_BAGS);
-        data.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
-        if (player instanceof EntityPlayerMP) {
+        if (list.tagCount() == 0) persisted.removeTag(NBT_SAVED_BAGS);
+        if (restored && player instanceof EntityPlayerMP) {
             player.inventoryContainer.detectAndSendChanges();
         }
     }

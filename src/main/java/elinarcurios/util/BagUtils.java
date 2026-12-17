@@ -33,6 +33,10 @@ public final class BagUtils {
         return getWornInfiniteBackpack(player) != null;
     }
 
+    public static boolean hasProtection(EntityPlayer player, int id) {
+        return player != null && BagSettings.hasProtection(getWornInfiniteBackpack(player), id);
+    }
+
     public static ItemStack waypointBag(EntityPlayer player) {
         ItemStack worn = getWornInfiniteBackpack(player);
         if (worn != null) return worn;
@@ -53,9 +57,7 @@ public final class BagUtils {
         final ItemStack held = player.getHeldItem();
         if (held == null || !(held.getItem() instanceof ItemInfiniteBackpack)) return false;
         final BagProperty prop = BagProperty.get(player);
-        if (prop == null || prop.getWearable() != null) return false;
-
-        prop.setWearable(held.copy());
+        if (prop == null || !prop.equipCopy(held)) return false;
         // The wearable is a copy; remove the original from the hand and force an
         // inventory sync so the client stops showing it in the hotbar.
         player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
@@ -67,16 +69,10 @@ public final class BagUtils {
 
     public static void unequip(final EntityPlayer player) {
         final BagProperty prop = BagProperty.get(player);
-        if (prop == null) return;
-        final ItemStack worn = prop.getWearable();
-        if (worn == null || !(worn.getItem() instanceof ItemInfiniteBackpack)) return;
+        if (prop == null || !prop.returnToOwner(player)) return;
 
         // Stop the buff-page potion effects immediately (server side; no-op on the client).
         BackpackBuffHandler.removeAllFor(player);
-        prop.setWearable(null);
-        if (!player.inventory.addItemStackToInventory(worn)) {
-            player.dropPlayerItemWithRandomChoice(worn, false);
-        }
         player.inventoryContainer.detectAndSendChanges();
         syncWornBagToClient(player);
         notifyTrackingPlayers(player);

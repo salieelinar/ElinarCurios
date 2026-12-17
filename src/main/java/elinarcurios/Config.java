@@ -85,11 +85,7 @@ public final class Config {
      */
     public static boolean purificationTier78AlwaysSucceed;
 
-    /**
-     * While the Infinite Backpack is worn: keep the backpack with the player on death (no drop into
-     * the world), keep it across the death respawn, and refuse forced inventory purges
-     * ({@code InventoryPlayer.dropAllItems}).
-     */
+    /** Legacy config key for held-item disarm protection. Death retention is unconditional. */
     public static boolean protectInfiniteBackpack;
 
     /** While worn: cancelling {@code /clear <player>} so the backpack and its storage cannot be wiped. */
@@ -133,8 +129,6 @@ public final class Config {
     public static void ensureLoaded() {}
 
     static {
-        // The backpack currently grants a single passive buff (Night Vision),
-        // which is toggled from the backpack GUI; no backpack options yet.
         final Configuration config = new Configuration(new File("config" + File.separatorChar + "ElinarCurios.cfg"));
         configFile = config;
         waypointWheelScale = config.getInt(
@@ -243,9 +237,7 @@ public final class Config {
             "protectInfiniteBackpack",
             Configuration.CATEGORY_GENERAL,
             true,
-            "Infinite Backpack: while it is worn, keep it on death (do not drop it into the world), "
-                + "keep it across the respawn (Forge only copies player properties on dimension changes), "
-                + "block /clear for the wearer and refuse bulk inventory purges (InventoryPlayer.dropAllItems).");
+            "Allow worn backpacks to prevent forced disarming. Worn and carried backpacks are always kept on death.");
 
         blockClearCommand = config.getBoolean(
             "blockClearCommand",

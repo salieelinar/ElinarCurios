@@ -68,7 +68,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private static final int BUTTONS_PER_SETTING = 4;
     private static final int BTN_EXTRA_PAGE_BASE = 500;
     private static final int CONFIG_PAGE_SLOTS = 8;
-    private static final int ACTIVE_CONFIG_PAGES = 5;
+    private static final int ACTIVE_CONFIG_PAGES = BagSettings.PAGE_APPEARANCE;
     private static final int PANEL_WIDTH = 420;
     private static final int PANEL_HEIGHT = 236;
     private static final int ROW_TOP = 51;
@@ -221,7 +221,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 ui(available ? "category." + page : "category.pending"),
                 available ? Style.CATEGORY : Style.PENDING);
             tab.enabled = available;
-            if (available) tab.withCategoryIcon(page - 1);
+            if (available) tab.withCategoryIcon(page);
             buttonList.add(tab);
         }
         for (int id = 0; id < BagSettings.COUNT; id++) {
@@ -255,7 +255,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             if (id >= BagSettings.MINE_LIGHT) y += 10;
         }
         if (id == BagSettings.HUD_TRANSPARENCY || id == BagSettings.HUD_COLOR) y += 5;
-        if (BagSettings.pageOf(id) == 5) y += 5 + BagSettings.rowOf(id) * 7;
+        if (BagSettings.pageOf(id) == BagSettings.PAGE_APPEARANCE) y += 5 + BagSettings.rowOf(id) * 7;
         return y;
     }
 
@@ -296,17 +296,20 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     /** Re-reads the bag NBT and refreshes the toggle labels (state packet / page refresh). */
     public void refreshExtraConfig() {
-        if (extraConfigOpen && configPage == 5) refreshConfigVisibility();
+        if (extraConfigOpen && configPage == BagSettings.PAGE_APPEARANCE) refreshConfigVisibility();
+        ItemStack bag = getContainer().getBagStack();
+        boolean protection = BagSettings.getBoolean(bag, BagSettings.PROTECTION);
         for (Object o : buttonList) {
             final GuiButton b = (GuiButton) o;
-            if (b.id == BTN_EXTRA_DONE || b.id < BTN_EXTRA_BASE) continue;
+            if (b.id < BTN_EXTRA_BASE || b.id >= BTN_EXTRA_PAGE_BASE) continue;
             final int settingId = (b.id - BTN_EXTRA_BASE) / BUTTONS_PER_SETTING;
             if (settingId < 0 || settingId >= BagSettings.COUNT) continue;
             if (b instanceof BackpackButton && BagSettings.isChoice(settingId)) {
                 int choice = (b.id - BTN_EXTRA_BASE) % BUTTONS_PER_SETTING;
-                ((BackpackButton) b).selected = BagSettings.getFloat(getContainer().getBagStack(), settingId) == choice;
+                ((BackpackButton) b).selected = BagSettings.getFloat(bag, settingId) == choice;
             } else if (b instanceof BackpackButton && BagSettings.isBoolean(settingId)) {
-                boolean enabled = BagSettings.getBoolean(getContainer().getBagStack(), settingId);
+                b.enabled = protection || !BagSettings.isProtectionOption(settingId);
+                boolean enabled = BagSettings.getBoolean(bag, settingId);
                 ((BackpackButton) b).selected = enabled;
                 b.displayString = stateLabel(enabled);
             }
@@ -434,6 +437,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     @Override
     protected void actionPerformed(final GuiButton button) {
+        if (!button.enabled) return;
         quickDeposit.reset();
         if (button.id == 0) {
             if (fromWearing) confirmingUnequip = true;
@@ -666,12 +670,14 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             drawGroupTitle(BagSettings.MINE_LIGHT, "lighting");
         }
         final ItemStack bag = getContainer().getBagStack();
+        final boolean protection = BagSettings.getBoolean(bag, BagSettings.PROTECTION);
         for (int id = 0; id < BagSettings.COUNT; id++) {
             if (BagSettings.pageOf(id) != configPage || !BackpackBuffHandler.isAvailable(id)
                 || !BagSettings.visibleForModel(bag, id)) continue;
             int row = rowY(id);
             drawRect(x + 114, row - 1, x + 407, row + 12, (BagSettings.rowOf(id) % 2 == 0) ? 0xFF384C5F : 0xFF3D5164);
-            fontRendererObj.drawString(I18n.format(BagSettings.LANG_KEYS[id]), x + 119, row + 2, BackpackButton.INK);
+            int ink = !protection && BagSettings.isProtectionOption(id) ? 0x96A6B4 : BackpackButton.INK;
+            fontRendererObj.drawString(I18n.format(BagSettings.LANG_KEYS[id]), x + 119, row + 2, ink);
             if (id == BagSettings.HUD_COLOR) {
                 drawHoneycombOptions(bag, mouseX, mouseY);
             } else if (!BagSettings.isBoolean(id) && !BagSettings.isChoice(id)) {
@@ -690,7 +696,20 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 }
             }
         }
-        if (configPage == 5) {
+        if (configPage == BagSettings.PAGE_PROTECTION) {
+            // Read-only status, deliberately outside the setting and packet ID space.
+            int row = rowY(BagSettings.BLOCK_CLEAR) + ROW_HEIGHT;
+            drawRect(x + 114, row - 1, x + 407, row + 12, 0xFF3D5164);
+            fontRendererObj.drawString(ui("keepBag"), x + 119, row + 2, BackpackButton.INK);
+            String always = ui("alwaysOn");
+            int left = x + 400 - fontRendererObj.getStringWidth(always);
+            int lock = 0xFFB0DBC9;
+            drawRect(left - 11, row + 5, left - 4, row + 10, lock);
+            drawRect(left - 10, row + 2, left - 5, row + 5, lock);
+            drawRect(left - 9, row + 3, left - 6, row + 5, 0xFF3D5164);
+            fontRendererObj.drawString(always, left, row + 2, lock);
+        }
+        if (configPage == BagSettings.PAGE_APPEARANCE) {
             fontRendererObj.drawSplitString(ui("outfit.hint"), x + 119, y + 128, 280, BackpackButton.MUTED);
         }
         if (valueEditor != null) valueEditor.drawTextBox();
@@ -717,7 +736,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     }
 
     private boolean clickHoneycombOptions(int mouseX, int mouseY) {
-        if (configPage != 4) return false;
+        if (configPage != BagSettings.PAGE_WAYPOINTS) return false;
         int x = mouseX - panelX() - SLIDER_X;
         int y = mouseY - rowY(BagSettings.HUD_TRANSPARENCY);
         if (x >= -3 && x <= 103 && y >= 0 && y < 12) {

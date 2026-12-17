@@ -18,6 +18,7 @@ import elinarcurios.Config;
 import elinarcurios.ElinarCurios;
 import elinarcurios.common.Reference;
 import elinarcurios.network.OpenBagPacket;
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.FabulousText;
 
 /**
@@ -216,7 +217,16 @@ public class ItemInfiniteBackpack extends Item {
                     Integer.toString(PAGE_COUNT),
                     Integer.toString(STORAGE_SLOTS)));
             tooltips.add(I18n.format("item.elinarcurios.tooltip.max"));
-            tooltips.add(I18n.format("item.elinarcurios.tooltip.invulnerable"));
+            if (BagSettings.getBoolean(stack, BagSettings.PROTECTION)) {
+                tooltips.add(
+                    I18n.format(
+                        "item.elinarcurios.tooltip.invulnerable",
+                        protectionState(stack, BagSettings.DAMAGE_IMMUNITY),
+                        protectionState(stack, BagSettings.DEATH_IMMUNITY)));
+            } else {
+                tooltips.add(I18n.format("item.elinarcurios.tooltip.protectionOff"));
+            }
+            tooltips.add(I18n.format("item.elinarcurios.tooltip.keepBag"));
             if (Loader.isModLoaded("witchery") && Config.witcheryFreeAltarPower) {
                 tooltips.add(I18n.format("item.elinarcurios.tooltip.witchery"));
             }
@@ -224,5 +234,10 @@ public class ItemInfiniteBackpack extends Item {
         } else {
             tooltips.add(I18n.format("item.elinarcurios.tooltip.hint"));
         }
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static String protectionState(ItemStack bag, int id) {
+        return I18n.format(BagSettings.hasProtection(bag, id) ? "elinarcurios.config.on" : "elinarcurios.config.off");
     }
 }

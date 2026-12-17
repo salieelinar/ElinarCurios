@@ -205,7 +205,7 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 | 每格上限(int) | `InventoryInfiniteBackpack.getInventoryStackLimit()` | 已是 MAX_VALUE |
 | 快捷键(默认 B) | `client/KeyBindings.java` | 改键位常量 |
 | buff 效果 | `util/DragonBuffs.java` | 当前仅夜视;如加回再生/力量参考 AB 的 itemDragon |
-| 无敌/防死亡 | `player/PlayerEventHandler.java` | Kami 神环移植(LivingAttack/Hurt/Death 事件,HIGHEST 优先级,常驻不可关;永饱已于 0ea053c 移除) |
+| 无敌/防死亡 | `player/PlayerEventHandler.java`、`util/BagSettings.java` | 额外配置第三页控制免伤和免死。死亡保包始终开启 |
 | buff 开关按钮文案 | `lang/*.lang` 的 `button.elinarcurios.buff.nv` | 按钮布局在 `GuiInfiniteBackpack.initGui`(BUFF_KEYS 决定按钮数量) |
 | 穿上/脱下按钮位置 | `GuiInfiniteBackpack.initGui`(0 号按钮坐标) | 当前右上角 (xSize-56, 3) 52×13 |
 | 物品图标 | `textures/items/infiniteBackpack.png`(16×16) | 程序生成的,可替换 |
@@ -234,7 +234,9 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 
 ### 5.2 NBT 结构(背包物品的 tag)
 
-外观设置在额外配置第五页，按背包保存在 `settings` 下。ID 31–34 依次是 `showBackpack`、`catModel`、`catPaws`、`catHelmet`。仅当四个护甲槽穿齐对应的 `latex_cat_suit_*` 物品时才使用新外观。追踪玩家通过 `BagAppearancePacket` 获取一个字节的公开外观标志，详见 `CatAppearance`。护甲本身仍由原版同步。
+额外配置的页码只用于显示。第三页为防护效果，第四至六页依次为效果开关、传送矩阵和套装外观。`settings` 使用字符串键，网络包用 ID 作为数组下标。保留旧 ID 0–34，新增防护项追加在 35–45。不要为「死亡保留背包」分配可写 ID。
+
+外观设置按背包保存在 `settings` 下。ID 31–34 依次是 `showBackpack`、`catModel`、`catPaws`、`catHelmet`。仅当四个护甲槽穿齐对应的 `latex_cat_suit_*` 物品时才使用新外观。追踪玩家通过 `BagAppearancePacket` 获取一个字节的公开外观标志，详见 `CatAppearance`。护甲本身仍由原版同步。
 
 泳装和星海的网格与色板均随 JAR 发布。模型修改后用 Python 3 和 NumPy 运行 `python tools/export-fantasy-cat.py`，从本机设计目录的两个 GLB 重新生成 `models/fantasy_cat/*.mesh.gz` 和 `textures/models/fantasy_cat.png`。提交这些运行时资源即可，正常构建不依赖设计原稿。
 
@@ -244,7 +246,8 @@ elinarcurios (compound)
 │     "0".."9": { inventory: [ { Slot:short, id, Damage, Count, intCount:int, tag? }, ... ] }  # 每页 243 格
 │   }
 ├── currentPage: int   # 记忆当前页(0-9,关闭重开保持)
-└── buffs: { nightVision:bool }
+├── buffs: { nightVision:bool, ghost:bool }
+└── settings: { flight:bool, flySpeed:float, ..., protection:bool, damageImmunity:bool, ... }
 ```
 - `intCount` 是关键:原版 NBT 的 Count 只有 short,大堆叠靠 intCount 存真实数量。
 - 旧档迁移:无 `pages` 的旧格式 `inventory` 自动迁入第 0 页(`InventoryInfiniteBackpack.migrateLegacyFormat`)。
@@ -269,13 +272,13 @@ elinarcurios (compound)
 ### 5.5 buff 数据流
 `PlayerEventHandler.onPlayerTick`(**注意:FML 事件,必须注册在 FMLCommonHandler bus 上**,曾因只注册 Forge bus 导致 buff 不生效)→ `DragonBuffs.apply(player, wornBag)` 按 NBT 开关应用 → 关闭时 `ToggleBuffPacket` 触发服务端移除并回传 `BuffStatePacket` 刷新按钮。当前 buff:夜视(默认开,`DragonBuffs` 加药水效果)、幽灵(默认关,不产生药水效果,走 `util/GhostMode` 的 AI 拦截)。新增 buff 时三处同步加:`ItemInfiniteBackpack.BUFF_KEYS` + `BUFF_DEFAULTS`(缺键时的默认值,**新开关一律默认 false**,否则老存档升级后行为会变)+ `BUFF_LANG_KEYS`(GUI 按钮文案);药水类效果再在 `DragonBuffs.apply/removeBuff` 加逻辑。
 
-### 5.10 Kami 无敌(常驻,穿戴即生效)
-移植自 NH-Utilities Kami Divine Ring(GPL-3.0,事件重实现,不用 mixin):
-- `LivingAttackEvent`/\`LivingHurtEvent`(HIGHEST):穿着背包 → 取消(免疫一切 attackEntityFrom 伤害,与神环字段级无敌覆盖一致)
-- `LivingDeathEvent`(HIGHEST):取消死亡 + 保底 1 血(替代神环 isDead=false)
-- ~~永饱(每 20 tick 补满饥饿)~~:**已按需求移除**(GTNH 部分成就依赖吃东西,不能锁饱食度;若需恢复,参考 git 历史 6ae808a 的 onLivingUpdate)
-- **重要坑**:1.7.10 Forge EventBus 取消事件后仍会调用后续监听器 → 死亡掉落处理(LOW)必须自己判断 `isWearingInfiniteBackpack` 后 return,否则玩家"死亡"(被取消)瞬间背包会被掉落/清属性
-- 所有处理都在服务端(`!worldObj.isRemote`)
+### 5.10 无尽背包防护效果
+
+沿用 NH-Utilities Kami Divine Ring 的免伤、免死思路，通过 Forge 事件实现。老包缺少对应键时保持原来的防护能力。总开关 `protection` 关闭时保留各项偏好，服务端拒绝更改灰显的子选项。夜视、幽灵、生命增益和死亡保包独立生效。
+
+- 伤害免疫在服务端取消 `LivingAttackEvent` 和 `LivingHurtEvent`。死亡免疫取消 `LivingDeathEvent` 并保底 1 血，同时控制每 tick 的零血救回。
+- GT、林业、GalaxySpace 的套装判定按对应分项检查穿戴包。神龙套的攻击和死亡事件分别跟随免伤和免死，护盾更新跟随免伤。移动效果继续由背包管理。
+- 穿戴槽只允许本人通过打开的穿戴包界面脱下，满物品栏时保留在背上。死亡重生时复制整个穿戴包。物品栏里的无尽背包从死亡掉落中移除，写入 `PlayerPersisted`，满物品栏时每 20 tick 重试归还。
 
 ### 5.6 与 GTNH 其它 mod 的兼容性现状
 - AdventureBackpack2:**零依赖**(已完全去耦合);
@@ -837,12 +840,12 @@ GTNL 的 `ECraftingCPUCluster` 都 `extends CraftingCPUCluster`**、走同一个
 |---|---|
 | `/clear` | 1.7.10 有该命令。Forge `CommandEvent` 拦截:命令名 `clear`、目标玩家穿着背包 → 取消命令 + 给发送者提示(`PlayerEventHandler#onCommand`)。命令层拦截,不动 `InventoryPlayer` |
 | 死亡兜底 | `PlayerEvent.Clone(wasDeath)` 把穿戴包复制给重生后的新玩家(Forge 只在跨维度复制扩展属性);未穿戴死亡时 `PlayerDropsEvent` 把包从掉落列表摘出,存 `PlayerPersisted`(Forge 跨死亡复制),重生/登录归还 |
-| 0 血兜底 | 穿戴时每 tick `health <= 0 → setHealth(1)`(防绕过 `onDeath` 的直杀) |
-| 负面效果 | 每 20 tick(照龙之研究神龙套):拷贝 `getActivePotionEffects()` → 反射 `Potion.isBadEffect`(`field_76418_K`,按 id 缓存)全部移除 + `extinguish()`。不扣能量、无例外表 |
+| 0 血兜底 | 死亡免疫开启时每 tick 检查 `health <= 0 → setHealth(1)`，受 `clampZeroHealth` 限制 |
+| 负面效果 | 每 20 tick 按 `Potion.isBadEffect` 移除负面效果，跳过夜视和背包管理的增益。自动灭火单独控制 |
 | 扭曲 | 每 20 tick 读 TC `PlayerKnowledge` 的 `warp/warpTemp/warpSticky/warpCount`,非 0 才写 0。永久扭曲是完成研究时**一次性累积**的值(不是按研究数量重算),清 0 即永久清(官方 `/thaumcraft warp <p> set 0 PERM` 同路径) |
 | 防缴械 | 盗贼骷髅:攻击失败就不调 `onTypeAttack`,现有免伤事件天然挡住;Witchery Expelliarmus:`EntityJoinWorld` 记录"正好是手持物的掉落",mixin `EntityPlayer.setCurrentItemOrArmor` 取消清槽并删掉那个掉落物(避免复制) |
 
-**配置**(`config\ElinarCurios.cfg`,默认全 true):`protectInfiniteBackpack` / `blockClearCommand` / `cleanseNegativeEffects` / `clearThaumWarp` / `clampZeroHealth`。
+**服务器配置** `config\ElinarCurios.cfg` 中的五项默认均为 true。`protectInfiniteBackpack` 仅限制防缴械，死亡保包不受此项影响。`blockClearCommand`、`cleanseNegativeEffects`、`clearThaumWarp`、`clampZeroHealth` 分别限制防清包、净化与灭火、清扭曲和零血救回。
 
 **边界**:①装备/手持的 TC 装备扭曲(`IWarpingGear`)不在清零范围(不常驻 warp ward);②`/clear` 只对"目标穿着者"生效;③`InventoryPlayer.dropAllItems` 的 mixin 因 1.7.10 refmap 不生成 `@Shadow` 字段映射而放弃,批量清包由命令层 + 死亡掉落层覆盖。
 

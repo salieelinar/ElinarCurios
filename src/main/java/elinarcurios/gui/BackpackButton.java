@@ -11,6 +11,7 @@ import org.lwjgl.opengl.GL11;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import elinarcurios.common.Reference;
+import elinarcurios.util.BagSettings;
 
 /** Backpack-specific controls shared by the container screen and the floating window. */
 @SideOnly(Side.CLIENT)
@@ -38,7 +39,7 @@ public final class BackpackButton extends GuiButton {
     private static final ResourceLocation BUTTONS = skin("buttons");
     private static final ResourceLocation CATEGORIES = skin("categories");
     private final Style style;
-    private int categoryIcon;
+    private int categoryPage;
     public boolean selected;
 
     public BackpackButton(int id, int x, int y, int width, int height, String label, Style style) {
@@ -46,8 +47,8 @@ public final class BackpackButton extends GuiButton {
         this.style = style;
     }
 
-    public BackpackButton withCategoryIcon(int index) {
-        categoryIcon = index;
+    public BackpackButton withCategoryIcon(int page) {
+        categoryPage = page;
         return this;
     }
 
@@ -70,10 +71,24 @@ public final class BackpackButton extends GuiButton {
             && my >= yPosition
             && my < yPosition + height;
         draw(mc, xPosition, yPosition, width, height, displayString, style, selected, hover);
+        if (style == Style.SWITCH && !enabled) {
+            Gui.drawRect(xPosition, yPosition, xPosition + width, yPosition + height, 0x99344353);
+        }
         if (style == Style.CATEGORY) {
-            if (categoryIcon == 4) {
-                int left = xPosition + 6, top = yPosition + (height - 8) / 2;
-                int ink = 0xFF000000 | (selected ? ACTIVE_TEXT : INK);
+            int left = xPosition + 6, top = yPosition + (height - 8) / 2;
+            int ink = 0xFF000000 | (selected ? ACTIVE_TEXT : INK);
+            if (categoryPage == BagSettings.PAGE_PROTECTION) {
+                Gui.drawRect(left, top, left + 8, top + 5, ink);
+                Gui.drawRect(left + 1, top + 5, left + 7, top + 6, ink);
+                Gui.drawRect(left + 2, top + 6, left + 6, top + 7, ink);
+                Gui.drawRect(left + 3, top + 7, left + 5, top + 8, ink);
+                Gui.drawRect(left + 4, top + 1, left + 7, top + 4, 0xFF536779);
+                Gui.drawRect(left + 4, top + 4, left + 6, top + 5, 0xFF536779);
+                Gui.drawRect(left + 4, top + 5, left + 5, top + 6, 0xFF536779);
+                GL11.glColor4f(1, 1, 1, 1);
+                return;
+            }
+            if (categoryPage == BagSettings.PAGE_APPEARANCE) {
                 Gui.drawRect(left, top, left + 2, top + 4, ink);
                 Gui.drawRect(left + 6, top, left + 8, top + 4, ink);
                 Gui.drawRect(left, top + 2, left + 8, top + 6, ink);
@@ -87,7 +102,8 @@ public final class BackpackButton extends GuiButton {
                 .bindTexture(CATEGORIES);
             int color = selected ? ACTIVE_TEXT : INK;
             GL11.glColor3ub((byte) (color >> 16), (byte) (color >> 8), (byte) color);
-            Gui.func_146110_a(xPosition + 6, yPosition + (height - 8) / 2, categoryIcon * 8, 0, 8, 8, 32, 8);
+            int index = categoryPage > BagSettings.PAGE_PROTECTION ? categoryPage - 2 : categoryPage - 1;
+            Gui.func_146110_a(left, top, index * 8, 0, 8, 8, 32, 8);
             GL11.glColor4f(1, 1, 1, 1);
         }
     }
