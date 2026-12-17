@@ -3,6 +3,7 @@ package elinarcurios.mixin;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MathHelper;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,7 +22,8 @@ public abstract class MixinFantasyCatSkin {
         EntityPlayer player = (EntityPlayer) entity;
         ModelBiped biped = (ModelBiped) (Object) this;
         if (!FantasyCatRenderer.replaces(player, biped)) return;
-        biped.setRotationAngles(swing, amount, age, yaw, pitch, scale, player);
+        // GuiInventory keeps the previous world body yaw. Drop whole turns before FantasyPose clamps the head.
+        biped.setRotationAngles(swing, amount, age, MathHelper.wrapAngleTo180_float(yaw), pitch, scale, player);
         FantasyCatRenderer.draw(player, biped, scale);
         ci.cancel();
     }
