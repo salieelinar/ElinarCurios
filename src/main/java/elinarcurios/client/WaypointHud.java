@@ -420,7 +420,7 @@ public final class WaypointHud {
             dy += layout.offsetY * radius;
         }
         int bottom = HoneycombLayout.footerY(cy);
-        double zoom = HoneycombLayout.zoom(slots, radius, cy, curvature, now);
+        double zoom = layout.zoom(slots, radius, cy, curvature, now);
         double inverseRadius = HoneycombLayout.inverseRadius(cy, curvature);
         // Scale the grid and camera offset together so zooming never changes the cell under the crosshair.
         for (Slot s : slots) s.project(radius * zoom, dx * zoom, dy * zoom, inverseRadius, now);

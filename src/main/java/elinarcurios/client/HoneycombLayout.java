@@ -11,6 +11,7 @@ final class HoneycombLayout {
 
     static final int PAGE_SIZE = 91;
     private static final double SQRT3 = Math.sqrt(3);
+    private static final double CORNER_RADIUS = .965;
     private static final int[][] DIRECTIONS = { { 1, 0 }, { 1, -1 }, { 0, -1 }, { -1, 0 }, { -1, 1 }, { 0, 1 } };
     private static final List<Cell> OFFSETS = new ArrayList<>();
     private static final double[] CORNER_X = new double[6], CORNER_Y = new double[6];
@@ -30,8 +31,8 @@ final class HoneycombLayout {
         }
         for (int i = 0; i < 6; i++) {
             double angle = Math.toRadians(60 * i - 30);
-            CORNER_X[i] = .965 * Math.cos(angle);
-            CORNER_Y[i] = .965 * Math.sin(angle);
+            CORNER_X[i] = CORNER_RADIUS * Math.cos(angle);
+            CORNER_Y[i] = CORNER_RADIUS * Math.sin(angle);
         }
     }
 
@@ -158,20 +159,35 @@ final class HoneycombLayout {
         return (int) Math.min(halfHeight * .76, halfHeight - 43);
     }
 
-    // The diameter of a packed grid grows with the square root of its tile count.
-    // Leave room for the expanded rim, easing the zoom as tiles enter or leave.
-    static double zoom(List<Slot> slots, double radius, double halfHeight, double curvature, long now) {
-        double rim = .86 * footerY(halfHeight);
-        double capacity = rim / radius;
-        // Account for extra rim expansion without resizing the grid as the player pans.
-        if (curvature > 1) {
-            capacity *= surfaceScale(0, rim, inverseRadius(halfHeight, 1))
-                / surfaceScale(0, rim, inverseRadius(halfHeight, curvature));
+    double zoom(List<Slot> page, double radius, double halfHeight, double curvature, long now) {
+        // Fit the layout at the time of locking. Panning must not resize the grid.
+        double ox = page == slots ? offsetX : 0, oy = page == slots ? offsetY : 0;
+        double count = 0, maxY = 0, maxDistance2 = 0;
+        for (Slot s : page) {
+            double t = s.progress(now);
+            count += t;
+            double weight = t * t * (3 - 2 * t);
+            double x = (s.cell.x + ox) * weight, y = (s.cell.y + oy) * weight;
+            maxY = Math.max(maxY, Math.abs(y) + CORNER_RADIUS * weight);
+            maxDistance2 = Math.max(maxDistance2, x * x + y * y);
         }
-        if (slots.size() <= capacity * capacity) return 1;
-        double count = 0;
-        for (Slot s : slots) count += s.progress(now);
-        return Math.min(1, capacity / Math.sqrt(Math.max(1, count)));
+        // Preserve the usual packed-grid scale. Incomplete rings and stronger curves can
+        // extend past the hint even when the tile count is low, so also bound their corners.
+        double footer = footerY(halfHeight);
+        double zoom = Math.min(1, .86 * footer / (radius * Math.sqrt(Math.max(1, count))));
+        double edge = (Math.sqrt(maxDistance2) + CORNER_RADIUS) * radius;
+        double height = maxY * radius;
+        double bend = inverseRadius(halfHeight, curvature);
+        double limit = footer - 4;
+        if (height * zoom * surfaceScale(0, edge * zoom, bend) <= limit) return zoom;
+        // Projected height is monotone. Find the largest safe scale to within 0.1%.
+        double low = 0, high = zoom;
+        for (int i = 0; i < 10; i++) {
+            double mid = (low + high) * .5;
+            if (height * mid * surfaceScale(0, edge * mid, bend) <= limit) low = mid;
+            else high = mid;
+        }
+        return low;
     }
 
     final List<Point> ordered = new ArrayList<>();

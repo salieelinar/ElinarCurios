@@ -156,7 +156,7 @@ public final class HoneycombLayoutCheck {
             double radius = Math.max(18, halfHeight * .1);
             int footer = HoneycombLayout.footerY(halfHeight);
             double inverse = HoneycombLayout.inverseRadius(halfHeight, curvature);
-            double zoom = HoneycombLayout.zoom(layout.slots, radius, halfHeight, curvature, now);
+            double zoom = layout.zoom(layout.slots, radius, halfHeight, curvature, now);
             check(zoom > 0 && zoom < 1, "full page did not shrink");
             for (Slot s : layout.slots) {
                 s.project(radius * zoom, 0, 0, inverse, now);
@@ -169,6 +169,29 @@ public final class HoneycombLayoutCheck {
                 for (Slot s : layout.slots)
                     s.project(r, -target.cell.x * r, -target.cell.y * r, inverse, now);
                 check(HoneycombLayout.pick(layout.slots, null, r, false) == target, "unreachable locked tile");
+            }
+        }
+    }
+
+    private static void partialRings(double curvature) {
+        HoneycombLayout layout = new HoneycombLayout();
+        List<Point> points = new ArrayList<>();
+        for (int n = 1; n <= HoneycombLayout.PAGE_SIZE; n++) {
+            Point point = new Point(n);
+            point.x = 1.5;
+            point.y = 1;
+            points.add(point);
+            layout.scan(points, 0);
+            for (int h : new int[] { 120, 270, 540 }) {
+                double radius = Math.max(18, h * .1);
+                long now = 200_000_000L;
+                double r = radius * layout.zoom(layout.slots, radius, h, curvature, now);
+                check(r > 0 && r <= radius, "invalid partial ring scale");
+                for (Slot s : layout.slots) {
+                    s.project(r, layout.offsetX * r, layout.offsetY * r, HoneycombLayout.inverseRadius(h, curvature), now);
+                    for (double y : s.vy) check(Math.abs(y) <= HoneycombLayout.footerY(h) - 4,
+                        "partial ring covered hint at count " + n);
+                }
             }
         }
     }
@@ -195,6 +218,7 @@ public final class HoneycombLayoutCheck {
             for (int fps : new int[] { 30, 60, 144 }) sweep(fps, curvature);
             boundary(curvature);
             denseGrid(curvature);
+            partialRings(curvature);
         }
         pages();
         System.out.println("PASS base FOV, 0-250% curvature, movement, boundary reversal, lock, dense and overflow pages");
