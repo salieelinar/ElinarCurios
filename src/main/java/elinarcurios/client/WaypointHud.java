@@ -32,7 +32,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import elinarcurios.ElinarCurios;
 import elinarcurios.client.HoneycombLayout.Point;
 import elinarcurios.client.HoneycombLayout.Slot;
-import elinarcurios.client.HoneycombLayout.Sphere;
+import elinarcurios.client.HoneycombLayout.Surface;
 import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 import elinarcurios.waypoint.WaypointBook;
@@ -58,8 +58,8 @@ public final class WaypointHud {
     private int dimension, range, retry, requestToken, travelToken, travelWait;
     private double scanFraction = .176, lockYaw, lockPitch, pitchOverflow;
     private double cx, cy, sense;
-    private int sphereDiameter = 100, tileSize = 100;
-    private Sphere sphere;
+    private int bend = 100, tileSize = 100;
+    private Surface surface;
     private boolean idleMarkers, keepLockTarget;
     private HoneycombStyle style = HoneycombStyle.CYAN;
     private int transparency;
@@ -171,7 +171,7 @@ public final class WaypointHud {
         }
         range = BagSettings.hudRange(BagSettings.getFloat(bag, BagSettings.HUD_RANGE));
         idleMarkers = BagSettings.getBoolean(bag, BagSettings.HUD_IDLE_MARKERS);
-        sphereDiameter = (int) BagSettings.getFloat(bag, BagSettings.HUD_SPHERE_DIAMETER);
+        bend = (int) BagSettings.getFloat(bag, BagSettings.HUD_BEND);
         tileSize = (int) BagSettings.getFloat(bag, BagSettings.HUD_TILE_SIZE);
         style = HoneycombStyle.get((int) BagSettings.getFloat(bag, BagSettings.HUD_COLOR));
         transparency = (int) BagSettings.getFloat(bag, BagSettings.HUD_TRANSPARENCY);
@@ -333,7 +333,7 @@ public final class WaypointHud {
         sense = 2 * cy * scanFraction;
         // The live projection belongs to world markers. Sprinting or drawing a bow must not
         // shift a locked selection under a stationary crosshair.
-        sphere = new Sphere(cx, cy, mc.gameSettings.fovSetting, sphereDiameter, tileSize);
+        surface = new Surface(cx, cy, mc.gameSettings.fovSetting, bend, tileSize);
         long now = System.nanoTime();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
@@ -388,7 +388,7 @@ public final class WaypointHud {
             if (Math.abs(p.markerX) > cx || Math.abs(p.markerY) > cy) continue;
             if (phase == Phase.SCAN) {
                 // Keep tracking the last tile while it fades just outside the scan circle.
-                sphere.locate(p);
+                surface.locate(p);
                 double captureRadius = p.visible ? sense + Math.max(1, cy * .012) : sense;
                 if (p.markerX * p.markerX + p.markerY * p.markerY <= captureRadius * captureRadius) captured.add(p);
             }
@@ -415,13 +415,13 @@ public final class WaypointHud {
         boolean locked = phase == Phase.LOCKED;
         double dx = locked ? Math.toRadians(MathHelper.wrapAngleTo180_double(yaw(mc) - lockYaw)) : 0;
         double dy = locked ? Math.toRadians(pitch(mc) - lockPitch + pitchOverflow) : 0;
-        sphere.turn(dx, dy);
+        surface.pan(dx, dy);
         // Keep the last scan selection until the view moves half a GUI pixel.
-        if (keepLockTarget && Math.hypot(dx, dy) * sphere.focal > .5) keepLockTarget = false;
+        if (keepLockTarget && Math.hypot(dx, dy) * surface.focal > .5) keepLockTarget = false;
         int bottom = HoneycombLayout.footerY(cy);
-        for (Slot s : slots) s.project(sphere, page == 0 ? layout.offsetX : 0, page == 0 ? layout.offsetY : 0, now);
+        for (Slot s : slots) s.project(surface, page == 0 ? layout.offsetX : 0, page == 0 ? layout.offsetY : 0, now);
         if (!keepLockTarget || target == null || !target.onScreen)
-            target = HoneycombLayout.pick(slots, target, sphere.focal * sphere.pitch / sphere.radius, !locked);
+            target = HoneycombLayout.pick(slots, target, surface.pitch, !locked);
         int focus = target == null ? -1 : target.point.id;
         if (focus != focusedId) {
             focusedId = focus;

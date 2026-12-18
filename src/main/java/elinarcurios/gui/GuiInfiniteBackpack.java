@@ -669,8 +669,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     }
 
     private static boolean hudSlider(int id) {
-        return id == BagSettings.HUD_TRANSPARENCY || id == BagSettings.HUD_SPHERE_DIAMETER
-            || id == BagSettings.HUD_TILE_SIZE;
+        return id == BagSettings.HUD_TRANSPARENCY || id == BagSettings.HUD_BEND || id == BagSettings.HUD_TILE_SIZE;
     }
 
     private String valueLabel(final int id, final float value) {
@@ -912,7 +911,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
 
     private boolean clickHoneycombOptions(int mouseX, int mouseY) {
         if (configPage != BagSettings.PAGE_WAYPOINTS) return false;
-        if (beginHudDrag(BagSettings.HUD_SPHERE_DIAMETER, mouseX, mouseY)
+        if (beginHudDrag(BagSettings.HUD_BEND, mouseX, mouseY)
             || beginHudDrag(BagSettings.HUD_TILE_SIZE, mouseX, mouseY)
             || beginHudDrag(BagSettings.HUD_TRANSPARENCY, mouseX, mouseY)) return true;
         int color = swatchAt(mouseX, mouseY);
@@ -966,7 +965,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             x + 317,
             top + HUD_PREVIEW_HEIGHT / 2,
             hudValue(bag, BagSettings.HUD_TRANSPARENCY),
-            hudValue(bag, BagSettings.HUD_SPHERE_DIAMETER),
+            hudValue(bag, BagSettings.HUD_BEND),
             hudValue(bag, BagSettings.HUD_TILE_SIZE));
     }
 

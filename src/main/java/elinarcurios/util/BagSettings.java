@@ -76,10 +76,10 @@ public final class BagSettings {
     public static final int PREVENT_DISARM = 44;
     public static final int BLOCK_CLEAR = 45;
     public static final int AE_PICKUP = 46;
-    // Never reinterpret the old surface / curvature packet slots (47-49) as a radius.
-    public static final int HUD_SPHERE_DIAMETER = 50;
+    // Preserve the old surface, mode, curvature and diameter wire slots (47-50).
     public static final int HUD_TILE_SIZE = 51;
-    public static final int COUNT = 52;
+    public static final int HUD_BEND = 52;
+    public static final int COUNT = 53;
     private static final String AE_KEY = "aeSecurityKey";
 
     /** The last detent has no distance cutoff. */
@@ -89,7 +89,7 @@ public final class BagSettings {
     }
 
     private static boolean retired(int id) {
-        return id >= 47 && id <= 49;
+        return id >= 47 && id <= 50;
     }
 
     /** NBT keys, in setting id order. */
@@ -100,7 +100,7 @@ public final class BagSettings {
         "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws", "catHelmet",
         "protection", "damageImmunity", "deathImmunity", "cleanse", "extinguish", "clearWarp", "hazmat", "apiarist",
         "spaceSuit", "preventDisarm", "blockClear", "aePickup", "hudSurfaceChoice", "hudCurveMode", "hudCurvature",
-        "hudSphereDiameter", "hudTileSize" };
+        "hudSphereDiameter", "hudTileSize", "hudBend" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -119,19 +119,19 @@ public final class BagSettings {
         "elinarcurios.config.deathImmunity", "elinarcurios.config.cleanse", "elinarcurios.config.extinguish",
         "elinarcurios.config.clearWarp", "elinarcurios.config.hazmat", "elinarcurios.config.apiarist",
         "elinarcurios.config.spaceSuit", "elinarcurios.config.preventDisarm", "elinarcurios.config.blockClear",
-        "elinarcurios.config.aePickup", null, null, null, "elinarcurios.config.hudSphereDiameter",
-        "elinarcurios.config.hudTileSize" };
+        "elinarcurios.config.aePickup", null, null, null, null, "elinarcurios.config.hudTileSize",
+        "elinarcurios.config.hudBend" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
         true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false,
         false, true, false, false, true, false, true, false, true, true, true, true, true, true, true, true, true, true,
-        true, true, false, false, false, false, false };
+        true, true, false, false, false, false, false, false };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
         0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F,
-        0F, 1F, 0F, 100F, 100F, 100F };
+        0F, 1F, 0F, 100F, 100F, 100F, 100F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
         10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F, 1F, 1F, 1F, 1F, 1F, 1F,
-        1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 250F, 150F, 150F };
+        1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 250F, 150F, 150F, 250F };
 
     private BagSettings() {}
 
@@ -154,8 +154,7 @@ public final class BagSettings {
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
         if (id >= PROTECTION && id <= BLOCK_CLEAR) return PAGE_PROTECTION;
         if (id == AE_PICKUP || (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS)) return PAGE_EFFECTS;
-        if (id == HUD_SPHERE_DIAMETER || id == HUD_TILE_SIZE || (id >= HUD_RANGE && id <= HUD_COLOR))
-            return PAGE_WAYPOINTS;
+        if (id == HUD_BEND || id == HUD_TILE_SIZE || (id >= HUD_RANGE && id <= HUD_COLOR)) return PAGE_WAYPOINTS;
         if (id >= SHOW_BACKPACK && id <= CAT_HELMET) return PAGE_APPEARANCE;
         return 0;
     }
@@ -168,7 +167,7 @@ public final class BagSettings {
         if (page == PAGE_PROTECTION) return id - PROTECTION;
         if (id == AE_PICKUP) return TOSS_DELAY_SECONDS - BUFF_WELL_FED + 1;
         if (page == PAGE_EFFECTS) return id - BUFF_WELL_FED;
-        if (id == HUD_SPHERE_DIAMETER) return 2;
+        if (id == HUD_BEND) return 2;
         if (id == HUD_TILE_SIZE) return 3;
         if (page == PAGE_WAYPOINTS) return id - HUD_RANGE + (id >= HUD_TRANSPARENCY ? 2 : 0);
         if (page == PAGE_APPEARANCE) return Math.min(2, id - SHOW_BACKPACK);
@@ -190,7 +189,7 @@ public final class BagSettings {
     }
 
     public static float minValue(final int id) {
-        if (id == HUD_SPHERE_DIAMETER || id == HUD_TILE_SIZE) return 75F;
+        if (id == HUD_TILE_SIZE) return 75F;
         return id == TOSS_DELAY_SECONDS ? 1F : 0F;
     }
 
@@ -246,10 +245,8 @@ public final class BagSettings {
         // Booleans are stored as NBT booleans (byte tags); reading them with getFloat would
         // throw a ClassCastException, so they take a separate path.
         if (isBoolean(id)) return tag.getBoolean(KEYS[id]) ? 1F : 0F;
-        if (id == HUD_COLOR || id == HUD_TRANSPARENCY
-            || id == HUD_SPHERE_DIAMETER
-            || id == HUD_TILE_SIZE
-            || isChoice(id)) return clamp(id, tag.getFloat(KEYS[id]));
+        if (id == HUD_COLOR || id == HUD_TRANSPARENCY || id == HUD_BEND || id == HUD_TILE_SIZE || isChoice(id))
+            return clamp(id, tag.getFloat(KEYS[id]));
         return tag.getFloat(KEYS[id]);
     }
 
@@ -263,7 +260,7 @@ public final class BagSettings {
             || id == TOSS_DELAY_SECONDS
             || id == HUD_RANGE
             || id == HUD_TRANSPARENCY
-            || id == HUD_SPHERE_DIAMETER
+            || id == HUD_BEND
             || id == HUD_TILE_SIZE
             || id == HUD_COLOR) return Math.max(minValue(id), Math.min(Math.round(value), maxValue(id)));
         final float max = maxValue(id);

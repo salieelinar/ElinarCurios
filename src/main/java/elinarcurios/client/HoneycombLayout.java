@@ -6,12 +6,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Persistent axial grid wrapped onto an eye-centered spherical screen. */
+/** Persistent axial grid for the concave waypoint HUD. */
 final class HoneycombLayout {
 
     static final int PAGE_SIZE = 91;
     private static final double SQRT3 = Math.sqrt(3);
-    private static final double GAP = .06; // surface distance between neighboring edges, in grid units
     private static final int[][] DIRECTIONS = { { 1, 0 }, { 1, -1 }, { 0, -1 }, { -1, 0 }, { -1, 1 }, { 0, 1 } };
     private static final List<Cell> OFFSETS = new ArrayList<>();
     private static final double[] CORNER_X = new double[6], CORNER_Y = new double[6];
@@ -62,91 +61,51 @@ final class HoneycombLayout {
         }
     }
 
-    /** Eye-centered sphere. All distances on the grid use the same unit hexagon, at every radius. */
-    static final class Sphere {
+    /** Flat HUD grid translated as one piece, then bent relative to the crosshair. */
+    static final class Surface {
 
-        final double halfWidth, halfHeight, focal, radius, pitch, inset;
-        private double cosYaw = 1, sinYaw, cosPitch = 1, sinPitch;
+        final double halfWidth, halfHeight, focal, pitch, radius;
+        private final double inverseRadius;
+        private double panX, panY;
 
-        Sphere(double halfWidth, double halfHeight, double baseFov, double diameterPercent, double tilePercent) {
-            this.halfWidth = halfWidth;
-            this.halfHeight = halfHeight;
-            double fov = Double.isFinite(baseFov) ? Math.max(30, Math.min(110, baseFov)) : 70;
-            focal = halfHeight / Math.tan(Math.toRadians(fov * .5));
-            // At 100%, one grid unit spans about four degrees. The spacing includes a
-            // constant surface gap, so neither control scales the seam.
-            radius = Math.max(75, Math.min(150, diameterPercent)) / 7;
-            double tile = Math.max(75, Math.min(150, tilePercent)) / 100;
-            pitch = tile * (1 - GAP / SQRT3) + GAP / SQRT3;
-            inset = Math.sin(GAP * .5 / radius);
+        Surface(double halfWidth, double halfHeight, double baseFov, double bendPercent, double tilePercent) {
+            this(halfWidth, halfHeight, baseFov, bendPercent, tilePercent, Math.max(18, halfHeight * .10));
         }
 
-        void turn(double yaw, double pitch) {
-            cosYaw = Math.cos(yaw);
-            sinYaw = Math.sin(yaw);
-            cosPitch = Math.cos(pitch);
-            sinPitch = Math.sin(pitch);
+        static Surface preview(int bendPercent, int tilePercent) {
+            return new Surface(90, 45, 70, bendPercent, tilePercent, 12);
+        }
+
+        private Surface(double halfWidth, double halfHeight, double baseFov, double bendPercent, double tilePercent,
+            double unit) {
+            this.halfWidth = halfWidth;
+            this.halfHeight = halfHeight;
+            // At 100% the old layout used a .965 tile on a unit grid. Keep the inset
+            // independent of the tile slider and the number of destinations.
+            radius = unit * .965 * tilePercent / 100;
+            pitch = radius + unit * .035;
+            inverseRadius = bendPercent / (100 * 1.15 * halfHeight);
+            double fov = Double.isFinite(baseFov) ? Math.max(30, Math.min(110, baseFov)) : 70;
+            // At maximum GUI scale and wide FOV, a five-ring cluster at the scan rim
+            // must still fit within a half turn. This only affects panning, never size.
+            double reach = 5 * SQRT3 * pitch + halfHeight * .74;
+            focal = Math.max(halfHeight / Math.tan(Math.toRadians(fov * .5)), reach / Math.PI);
+        }
+
+        void pan(double yaw, double pitchAngle) {
+            panX = -yaw * focal;
+            panY = -pitchAngle * focal;
         }
 
         void locate(Point point) {
-            // Inverse Lambert azimuthal equal-area map for a world marker in front of the eye.
-            double d = Math.hypot(point.markerX, point.markerY);
-            double scale = d == 0 ? 0 : 2 * radius * Math.sin(.5 * Math.atan2(d, focal)) / (d * pitch);
-            point.x = point.markerX * scale;
-            point.y = point.markerY * scale;
+            point.x = point.markerX / pitch;
+            point.y = point.markerY / pitch;
         }
 
-        private void ray(double x, double y, Vec out) {
-            double u = x * pitch / radius, v = y * pitch / radius, d2 = u * u + v * v;
-            // Equal area keeps the hexagons the same nominal size across the forward cap.
-            // Continue past the equator at its arc speed for very dense, off-axis groups.
-            if (d2 <= 2) {
-                double scale = Math.sqrt(1 - .25 * d2);
-                out.set(u * scale, v * scale, 1 - .5 * d2);
-            } else {
-                double d = Math.sqrt(d2);
-                double arc = Math.PI / 2 + Math.sqrt(2) * (d - Math.sqrt(2));
-                double scale = Math.sin(arc) / d;
-                out.set(u * scale, v * scale, Math.cos(arc));
-            }
-        }
-
-        private boolean project(Vec p, Vec out) {
-            double z = sinYaw * p.x + cosYaw * p.z;
-            double depth = sinPitch * p.y + cosPitch * z;
-            if (depth <= .001) return false;
-            double scale = focal / depth;
-            out.set((cosYaw * p.x - sinYaw * p.z) * scale, (cosPitch * p.y - sinPitch * z) * scale, depth);
-            return true;
-        }
-    }
-
-    /** Reused for the mesh and the view transform without per-frame vertex allocations. */
-    static final class Vec {
-
-        double x, y, z;
-
-        void set(double x, double y, double z) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-        }
-
-        void normal(Vec a, Vec b) {
-            double u = a.y * b.z - a.z * b.y, v = a.z * b.x - a.x * b.z, w = a.x * b.y - a.y * b.x;
-            double scale = 1 / Math.sqrt(u * u + v * v + w * w);
-            set(u * scale, v * scale, w * scale);
-        }
-
-        double dot(Vec b) {
-            return x * b.x + y * b.y + z * b.z;
-        }
-
-        // Intersect the two inset edge planes with the sphere, on this corner's side.
-        void inset(Vec a, Vec b, double distance) {
-            double k = distance / (1 + a.dot(b));
-            double scale = Math.sqrt(1 - 2 * k * distance);
-            set(x * scale + (a.x + b.x) * k, y * scale + (a.y + b.y) * k, z * scale + (a.z + b.z) * k);
+        private double scale(double x, double y) {
+            // Mirror the original convex cap around the flat grid. A zero bend is flat.
+            double depth = Math.sqrt(1 + (x * x + y * y) * inverseRadius * inverseRadius);
+            return 2 - 1 / (1 + (1 + 620.0 / 920.0) * (depth - 1));
         }
     }
 
@@ -155,10 +114,6 @@ final class HoneycombLayout {
         final Point point;
         final Cell cell;
         final double[] vx = new double[6], vy = new double[6];
-        final Vec center = new Vec();
-        final Vec[] corners = new Vec[6], normals = new Vec[6];
-        private final Vec view = new Vec();
-        private double meshX, meshY, meshRadius, meshPitch;
         double x, y, size, opacity;
         boolean onScreen;
         private double lastX, lastY;
@@ -173,10 +128,6 @@ final class HoneycombLayout {
             this.cell = cell;
             lastX = point.x;
             lastY = point.y;
-            for (int i = 0; i < 6; i++) {
-                corners[i] = new Vec();
-                normals[i] = new Vec();
-            }
             started = now;
         }
 
@@ -193,40 +144,32 @@ final class HoneycombLayout {
             exiting = exit;
         }
 
-        private void mesh(Sphere sphere, double u, double v) {
-            if (u == meshX && v == meshY && meshRadius == sphere.radius && meshPitch == sphere.pitch) return;
-            meshX = u;
-            meshY = v;
-            meshRadius = sphere.radius;
-            meshPitch = sphere.pitch;
-            sphere.ray(u, v, center);
-            // Adjacent hexagons start with identical endpoints and opposite inward normals.
-            for (int i = 0; i < 6; i++) sphere.ray(u + CORNER_X[i], v + CORNER_Y[i], corners[i]);
-            for (int i = 0; i < 6; i++) normals[i].normal(corners[i], corners[(i + 1) % 6]);
-            for (int i = 0; i < 6; i++) corners[i].inset(normals[(i + 5) % 6], normals[i], sphere.inset);
-        }
-
-        void project(Sphere sphere, double offsetX, double offsetY, long now) {
-            mesh(sphere, cell.x + offsetX, cell.y + offsetY);
+        void project(Surface surface, double offsetX, double offsetY, long now) {
+            double flatX = (cell.x + offsetX) * surface.pitch + surface.panX;
+            double flatY = (cell.y + offsetY) * surface.pitch + surface.panY;
             onScreen = false;
-            if (!sphere.project(center, view)) return;
-            x = view.x;
-            y = view.y;
+            // The concave mapping only expands distances from the crosshair.
+            if (Math.abs(flatX) > surface.halfWidth + surface.radius
+                || Math.abs(flatY) > surface.halfHeight + surface.radius) return;
+            double scale = surface.scale(flatX, flatY);
+            x = flatX * scale;
+            y = flatY * scale;
             double left = x, right = x, top = y, bottom = y;
             for (int i = 0; i < 6; i++) {
-                if (!sphere.project(corners[i], view)) return;
-                vx[i] = view.x;
-                vy[i] = view.y;
-                left = Math.min(left, view.x);
-                right = Math.max(right, view.x);
-                top = Math.min(top, view.y);
-                bottom = Math.max(bottom, view.y);
+                double u = flatX + surface.radius * CORNER_X[i];
+                double v = flatY + surface.radius * CORNER_Y[i];
+                double factor = surface.scale(u, v);
+                vx[i] = u * factor;
+                vy[i] = v * factor;
+                left = Math.min(left, vx[i]);
+                right = Math.max(right, vx[i]);
+                top = Math.min(top, vy[i]);
+                bottom = Math.max(bottom, vy[i]);
             }
-            if (left > sphere.halfWidth || right < -sphere.halfWidth
-                || top > sphere.halfHeight
-                || bottom < -sphere.halfHeight) return;
-            // Fit a circular content area inside even a skewed tile. Borders follow the sphere,
-            // while icons and text remain upright.
+            if (left > surface.halfWidth || right < -surface.halfWidth
+                || top > surface.halfHeight
+                || bottom < -surface.halfHeight) return;
+            // Keep upright icons and text within the projected outline.
             double inner = Double.POSITIVE_INFINITY;
             for (int i = 0, j = 5; i < 6; j = i++) {
                 double dx = vx[i] - vx[j], dy = vy[i] - vy[j];

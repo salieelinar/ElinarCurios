@@ -236,9 +236,9 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 
 额外配置的页码只用于显示。第三页为防护效果，第四至六页依次为效果开关、传送矩阵和套装外观。`settings` 使用字符串键，网络包用 ID 作为数组下标。保留旧 ID 0–34，新增防护项追加在 35–45。不要为「死亡保留背包」分配可写 ID。
 
-蜂窝曲面和曲率设置的旧 ID 47–49 只保留网络占位。ID 50 是球体直径 `hudSphereDiameter`，ID 51 是蜂窝块大小 `hudTileSize`。两项都是 75–150 的整数百分比，默认 100。分类按钮编号从设置按钮区之后开始，随 `BagSettings.COUNT` 移动。
+蜂窝曲面、曲率模式、旧曲率和球体直径的 ID 47–50 只保留网络占位。ID 51 继续使用蜂窝块大小 `hudTileSize`（75%–150%），ID 52 是弯曲程度 `hudBend`（0%–250%）。两项都使用整数百分比，默认 100%。分类按钮编号从设置按钮区之后开始，随 `BagSettings.COUNT` 移动。
 
-蜂窝按等面积投影铺在玩家视点周围的前半球上，按球面距离从公共边两侧各退让 0.03 个网格单位。锁定后转头只旋转观察方向。按基础 FOV 投影六个顶点，用同一组顶点绘制和判定选中。临时 FOV 只影响世界标记的投影。用 `tools/HoneycombLayoutCheck.java` 验证缝宽、转头时的多边形分离和准星命中。
+锁定后按基础 FOV 把转头角度换算为整张网格的平移量，再以准星为中心对格心和六个顶点应用凹面公式。弯曲程度 0% 为平面，100% 沿用 `6b807be` 的凹面投影。格子数量不参与缩放。临时 FOV 只影响世界标记的投影。用 `tools/HoneycombLayoutCheck.java` 核对旧版公式、点位增减时的尺寸、转头时的多边形分离和准星命中。
 
 外观设置按背包保存在 `settings` 下。ID 31–34 依次是 `showBackpack`、`catModel`、`catPaws`、`catHelmet`。仅当四个护甲槽穿齐对应的 `latex_cat_suit_*` 物品时才使用新外观。追踪玩家通过 `BagAppearancePacket` 获取一个字节的公开外观标志，详见 `CatAppearance`。护甲本身仍由原版同步。
 

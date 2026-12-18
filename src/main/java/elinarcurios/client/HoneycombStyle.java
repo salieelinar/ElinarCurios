@@ -10,7 +10,7 @@ import org.lwjgl.opengl.GL11;
 import elinarcurios.client.HoneycombLayout.Cell;
 import elinarcurios.client.HoneycombLayout.Point;
 import elinarcurios.client.HoneycombLayout.Slot;
-import elinarcurios.client.HoneycombLayout.Sphere;
+import elinarcurios.client.HoneycombLayout.Surface;
 
 /** Stable wool metadata order. Each accent has a darker fill to keep the labels readable. */
 public enum HoneycombStyle {
@@ -93,11 +93,10 @@ public enum HoneycombStyle {
     }
 
     /** Same projection, fill, border and icon atlas as the in-world HUD. */
-    public void preview(int x, int y, int transparency, int diameter, int tileSize) {
+    public void preview(int x, int y, int transparency, int bend, int tileSize) {
         List<Slot> slots = Preview.SAMPLES;
-        // A fixed camera keeps both sliders visible in the 180 x 60 preview.
-        Sphere sphere = new Sphere(90, 51, 30, diameter, tileSize);
-        for (Slot slot : slots) slot.project(sphere, 0, 0, 200_000_000L);
+        Surface surface = Surface.preview(bend, tileSize);
+        for (Slot slot : slots) slot.project(surface, 0, 0, 200_000_000L);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
