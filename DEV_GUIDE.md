@@ -236,6 +236,8 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 
 额外配置的页码只用于显示。第三页为防护效果，第四至六页依次为效果开关、传送矩阵和套装外观。`settings` 使用字符串键，网络包用 ID 作为数组下标。保留旧 ID 0–34，新增防护项追加在 35–45。不要为「死亡保留背包」分配可写 ID。
 
+蜂窝曲面旧 ID 47 保留为空位，忽略旧背包的 `hudSurfaceChoice`。ID 48 是 `hudCurveMode`（0 自动、1 手动），ID 49 是 `hudCurvature`（0–250 的整数百分比，默认 100）。两者同一行。自动曲率只在客户端用基础视野计算，不回写手动值。新增设置时注意每项占用 4 个按钮编号，ID 50 起会与从 500 开始的分类页按钮重叠。
+
 外观设置按背包保存在 `settings` 下。ID 31–34 依次是 `showBackpack`、`catModel`、`catPaws`、`catHelmet`。仅当四个护甲槽穿齐对应的 `latex_cat_suit_*` 物品时才使用新外观。追踪玩家通过 `BagAppearancePacket` 获取一个字节的公开外观标志，详见 `CatAppearance`。护甲本身仍由原版同步。
 
 泳装和星海的网格与色板均随 JAR 发布。模型修改后用 Python 3 和 NumPy 运行 `python tools/export-fantasy-cat.py`，从本机设计目录的两个 GLB 重新生成 `models/fantasy_cat/*.mesh.gz` 和 `textures/models/fantasy_cat.png`。提交这些运行时资源即可，正常构建不依赖设计原稿。

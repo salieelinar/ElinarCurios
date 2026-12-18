@@ -95,16 +95,16 @@ final class HoneycombLayout {
             exiting = exit;
         }
 
-        void project(double radius, double shiftX, double shiftY, double sphere, boolean concave, long now) {
+        void project(double radius, double shiftX, double shiftY, double inverseRadius, long now) {
             double t = progress(now);
             double extent = radius * t * t * (3 - 2 * t);
             double flatX = cell.x * radius + shiftX, flatY = cell.y * radius + shiftY;
-            double k = surfaceScale(flatX, flatY, sphere, concave);
+            double k = surfaceScale(flatX, flatY, inverseRadius);
             x = flatX * k;
             y = flatY * k;
             for (int i = 0; i < 6; i++) {
                 double a = flatX + extent * CORNER_X[i], b = flatY + extent * CORNER_Y[i];
-                double factor = surfaceScale(a, b, sphere, concave);
+                double factor = surfaceScale(a, b, inverseRadius);
                 vx[i] = a * factor;
                 vy[i] = b * factor;
             }
@@ -133,23 +133,41 @@ final class HoneycombLayout {
         }
     }
 
-    private static double surfaceScale(double x, double y, double radius, boolean concave) {
-        double cos = radius / Math.sqrt(radius * radius + x * x + y * y);
-        double convex = cos / (1 + (620.0 / 920.0) * (1 - cos));
-        // Mirror the dome's radial displacement about the flat grid. Both have unit scale at
-        // the crosshair, and the concave scale stays below 2 even when panning a locked page.
-        return concave ? 2 - convex : convex;
+    static double tanHalfFov(double baseFov) {
+        double fov = Double.isFinite(baseFov) ? Math.max(30, Math.min(110, baseFov)) : 70;
+        return Math.tan(Math.toRadians(fov * .5));
     }
 
-    static int footerY(double halfHeight, boolean concave) {
+    static double autoCurvature(double baseFov) {
+        // Keep the ratio between the sphere radius and camera focal length fixed.
+        return tanHalfFov(baseFov) / tanHalfFov(70);
+    }
+
+    static double inverseRadius(double halfHeight, double curvature) {
+        return curvature / (1.15 * halfHeight);
+    }
+
+    private static double surfaceScale(double x, double y, double inverseRadius) {
+        // Zero curvature gives a flat grid. The concave scale stays in [1, 2) even on long pans.
+        double depth = Math.sqrt(1 + (x * x + y * y) * inverseRadius * inverseRadius);
+        return 2 - 1 / (1 + (1 + 620.0 / 920.0) * (depth - 1));
+    }
+
+    static int footerY(double halfHeight) {
         // Leave two lines of text above the hotbar even at the largest GUI scale.
-        return (int) (concave ? Math.min(halfHeight * .76, halfHeight - 43) : halfHeight * .64);
+        return (int) Math.min(halfHeight * .76, halfHeight - 43);
     }
 
     // The diameter of a packed grid grows with the square root of its tile count.
     // Leave room for the expanded rim, easing the zoom as tiles enter or leave.
-    static double concaveZoom(List<Slot> slots, double radius, double footer, long now) {
-        double capacity = .86 * footer / radius;
+    static double zoom(List<Slot> slots, double radius, double halfHeight, double curvature, long now) {
+        double rim = .86 * footerY(halfHeight);
+        double capacity = rim / radius;
+        // Account for extra rim expansion without resizing the grid as the player pans.
+        if (curvature > 1) {
+            capacity *= surfaceScale(0, rim, inverseRadius(halfHeight, 1))
+                / surfaceScale(0, rim, inverseRadius(halfHeight, curvature));
+        }
         if (slots.size() <= capacity * capacity) return 1;
         double count = 0;
         for (Slot s : slots) count += s.progress(now);

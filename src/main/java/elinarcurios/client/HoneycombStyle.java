@@ -4,12 +4,14 @@ import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.client.resources.I18n;
+import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
 
 import elinarcurios.client.HoneycombLayout.Cell;
 import elinarcurios.client.HoneycombLayout.Point;
 import elinarcurios.client.HoneycombLayout.Slot;
+import elinarcurios.util.BagSettings;
 
 /** Stable wool metadata order. Each accent has a darker fill to keep the labels readable. */
 public enum HoneycombStyle {
@@ -51,6 +53,11 @@ public enum HoneycombStyle {
         return I18n.format("item.fireworksCharge." + dye);
     }
 
+    public static double curvature(ItemStack bag, float baseFov) {
+        return BagSettings.manualCurvature(bag) ? BagSettings.getFloat(bag, BagSettings.HUD_CURVATURE) / 100.0
+            : HoneycombLayout.autoCurvature(baseFov);
+    }
+
     void draw(List<Slot> slots, Slot target, int transparency) {
         // Vanilla's alpha threshold would otherwise discard the last ten percent of the slider.
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
@@ -80,22 +87,20 @@ public enum HoneycombStyle {
     private static final class Preview {
 
         static final WaypointIcons ICONS = new WaypointIcons();
-        static final List<Slot> CONVEX = samples(false), CONCAVE = samples(true);
+        static final List<Slot> SAMPLES = samples();
 
-        static List<Slot> samples(boolean concave) {
+        static List<Slot> samples() {
             Slot[] slots = new Slot[3];
-            for (int i = 0; i < slots.length; i++) {
-                slots[i] = new Slot(new Point(i), new Cell(i - 1, 0), 0);
-                // Show the bend of the outer rings within the three-tile preview.
-                slots[i].project(24, 0, 0, 90, concave, 200_000_000L);
-            }
+            for (int i = 0; i < slots.length; i++) slots[i] = new Slot(new Point(i), new Cell(i - 1, 0), 0);
             return Arrays.asList(slots);
         }
     }
 
     /** Same projection, fill, border and icon atlas as the in-world HUD. */
-    public void preview(int x, int y, int transparency, boolean concave) {
-        List<Slot> slots = concave ? Preview.CONCAVE : Preview.CONVEX;
+    public void preview(int x, int y, int transparency, double curvature) {
+        List<Slot> slots = Preview.SAMPLES;
+        // Keep the preview scale fixed while dragging. At 250% the outer corners still fit in 180 x 60.
+        for (Slot slot : slots) slot.project(20, 0, 0, curvature / 90, 200_000_000L);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
@@ -121,7 +126,7 @@ public enum HoneycombStyle {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             int sideSize = (int) Math.round(slots.get(0).size * .75);
             Preview.ICONS.iconAt(2, (int) Math.round(slots.get(0).x), 0, sideSize);
-            Preview.ICONS.iconAt(1, 0, 0, 20);
+            Preview.ICONS.iconAt(1, 0, 0, 18);
             Preview.ICONS.iconAt(12, (int) Math.round(slots.get(2).x), 0, sideSize);
         } finally {
             GL11.glPopMatrix();

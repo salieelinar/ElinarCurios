@@ -56,8 +56,8 @@ public final class WaypointHud {
     private boolean ready, down, active, projected;
     private int dimension, range, retry, requestToken, travelToken, travelWait;
     private double scanFraction = .176, lockYaw, lockPitch, pitchOverflow, focal;
-    private double cx, cy, radius, sense, sphere;
-    private boolean idleMarkers, concave, keepLockTarget;
+    private double cx, cy, radius, sense, curvature;
+    private boolean idleMarkers, keepLockTarget;
     private HoneycombStyle style = HoneycombStyle.CYAN;
     private int transparency;
     private int guiScale, focusedId = -1;
@@ -168,7 +168,7 @@ public final class WaypointHud {
         }
         range = BagSettings.hudRange(BagSettings.getFloat(bag, BagSettings.HUD_RANGE));
         idleMarkers = BagSettings.getBoolean(bag, BagSettings.HUD_IDLE_MARKERS);
-        concave = BagSettings.hudConcave(bag);
+        curvature = HoneycombStyle.curvature(bag, mc.gameSettings.fovSetting);
         style = HoneycombStyle.get((int) BagSettings.getFloat(bag, BagSettings.HUD_COLOR));
         transparency = (int) BagSettings.getFloat(bag, BagSettings.HUD_TRANSPARENCY);
         if (!ready && --retry <= 0) {
@@ -327,9 +327,10 @@ public final class WaypointHud {
         cy = event.resolution.getScaledHeight_double() * .5;
         guiScale = event.resolution.getScaleFactor();
         radius = Math.max(18, cy * .10);
-        sphere = cy * 1.15;
         sense = 2 * cy * scanFraction;
-        focal = cy * projection.get(5);
+        // The live projection belongs to world markers. Sprinting or drawing a bow must not
+        // shift a locked selection under a stationary crosshair.
+        focal = cy / HoneycombLayout.tanHalfFov(mc.gameSettings.fovSetting);
         long now = System.nanoTime();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
@@ -418,10 +419,11 @@ public final class WaypointHud {
             dx += layout.offsetX * radius;
             dy += layout.offsetY * radius;
         }
-        int bottom = HoneycombLayout.footerY(cy, concave);
-        double zoom = concave ? HoneycombLayout.concaveZoom(slots, radius, bottom, now) : 1;
+        int bottom = HoneycombLayout.footerY(cy);
+        double zoom = HoneycombLayout.zoom(slots, radius, cy, curvature, now);
+        double inverseRadius = HoneycombLayout.inverseRadius(cy, curvature);
         // Scale the grid and camera offset together so zooming never changes the cell under the crosshair.
-        for (Slot s : slots) s.project(radius * zoom, dx * zoom, dy * zoom, sphere, concave, now);
+        for (Slot s : slots) s.project(radius * zoom, dx * zoom, dy * zoom, inverseRadius, now);
         if (!keepLockTarget) target = HoneycombLayout.pick(slots, target, radius * zoom, !locked);
         int focus = target == null ? -1 : target.point.id;
         if (focus != focusedId) {
@@ -465,7 +467,7 @@ public final class WaypointHud {
     private void centered(Minecraft mc, String text, int y, int color) {
         int left = -mc.fontRenderer.getStringWidth(text) / 2;
         // A panned concave grid can extend behind the travel instructions.
-        if (concave) Gui.drawRect(left - 3, y - 1, 3 - left, y + 10, 0xCC08151E);
+        Gui.drawRect(left - 3, y - 1, 3 - left, y + 10, 0xCC08151E);
         mc.fontRenderer.drawStringWithShadow(text, left, y, color);
     }
 
