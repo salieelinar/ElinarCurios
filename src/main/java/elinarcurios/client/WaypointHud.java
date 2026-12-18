@@ -6,6 +6,7 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.settings.GameSettings;
@@ -56,7 +57,7 @@ public final class WaypointHud {
     private int dimension, range, retry, requestToken, travelToken, travelWait;
     private double scanFraction = .176, lockYaw, lockPitch, pitchOverflow, focal;
     private double cx, cy, radius, sense, sphere;
-    private boolean idleMarkers, keepLockTarget;
+    private boolean idleMarkers, concave, keepLockTarget;
     private HoneycombStyle style = HoneycombStyle.CYAN;
     private int transparency;
     private int guiScale, focusedId = -1;
@@ -167,6 +168,7 @@ public final class WaypointHud {
         }
         range = BagSettings.hudRange(BagSettings.getFloat(bag, BagSettings.HUD_RANGE));
         idleMarkers = BagSettings.getBoolean(bag, BagSettings.HUD_IDLE_MARKERS);
+        concave = BagSettings.hudConcave(bag);
         style = HoneycombStyle.get((int) BagSettings.getFloat(bag, BagSettings.HUD_COLOR));
         transparency = (int) BagSettings.getFloat(bag, BagSettings.HUD_TRANSPARENCY);
         if (!ready && --retry <= 0) {
@@ -416,8 +418,11 @@ public final class WaypointHud {
             dx += layout.offsetX * radius;
             dy += layout.offsetY * radius;
         }
-        for (Slot s : slots) s.project(radius, dx, dy, sphere, now);
-        if (!keepLockTarget) target = HoneycombLayout.pick(slots, target, radius, !locked);
+        int bottom = HoneycombLayout.footerY(cy, concave);
+        double zoom = concave ? HoneycombLayout.concaveZoom(slots, radius, bottom, now) : 1;
+        // Scale the grid and camera offset together so zooming never changes the cell under the crosshair.
+        for (Slot s : slots) s.project(radius * zoom, dx * zoom, dy * zoom, sphere, concave, now);
+        if (!keepLockTarget) target = HoneycombLayout.pick(slots, target, radius * zoom, !locked);
         int focus = target == null ? -1 : target.point.id;
         if (focus != focusedId) {
             focusedId = focus;
@@ -444,7 +449,6 @@ public final class WaypointHud {
         GL11.glVertex2d(0, 4);
         GL11.glEnd();
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        int bottom = (int) (cy * .64);
         if (target != null) {
             Node n = book.nodes.get(target.point.id);
             String label = n.name + "  " + Math.round(Math.sqrt(mc.thePlayer.getDistanceSq(n.x, n.y, n.z))) + " m";
@@ -458,8 +462,11 @@ public final class WaypointHud {
         centered(mc, hint, bottom + 11, 0xffa9e5ed);
     }
 
-    private static void centered(Minecraft mc, String text, int y, int color) {
-        mc.fontRenderer.drawStringWithShadow(text, -mc.fontRenderer.getStringWidth(text) / 2, y, color);
+    private void centered(Minecraft mc, String text, int y, int color) {
+        int left = -mc.fontRenderer.getStringWidth(text) / 2;
+        // A panned concave grid can extend behind the travel instructions.
+        if (concave) Gui.drawRect(left - 3, y - 1, 3 - left, y + 10, 0xCC08151E);
+        mc.fontRenderer.drawStringWithShadow(text, left, y, color);
     }
 
     private void drawTethers() {

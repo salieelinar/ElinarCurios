@@ -76,13 +76,18 @@ public final class BagSettings {
     public static final int PREVENT_DISARM = 44;
     public static final int BLOCK_CLEAR = 45;
     public static final int AE_PICKUP = 46;
-    public static final int COUNT = 47;
+    public static final int HUD_SURFACE = 47;
+    public static final int COUNT = 48;
     private static final String AE_KEY = "aeSecurityKey";
 
     /** The last detent has no distance cutoff. */
     public static int hudRange(float index) {
         int step = (int) clamp(HUD_RANGE, index);
         return step == 7 ? Integer.MAX_VALUE : 64 << step;
+    }
+
+    public static boolean hudConcave(ItemStack bag) {
+        return getFloat(bag, HUD_SURFACE) == 1F;
     }
 
     /** NBT keys, in setting id order. */
@@ -92,7 +97,7 @@ public final class BagSettings {
         "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds",
         "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws", "catHelmet",
         "protection", "damageImmunity", "deathImmunity", "cleanse", "extinguish", "clearWarp", "hazmat", "apiarist",
-        "spaceSuit", "preventDisarm", "blockClear", "aePickup" };
+        "spaceSuit", "preventDisarm", "blockClear", "aePickup", "hudSurface" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -111,18 +116,18 @@ public final class BagSettings {
         "elinarcurios.config.deathImmunity", "elinarcurios.config.cleanse", "elinarcurios.config.extinguish",
         "elinarcurios.config.clearWarp", "elinarcurios.config.hazmat", "elinarcurios.config.apiarist",
         "elinarcurios.config.spaceSuit", "elinarcurios.config.preventDisarm", "elinarcurios.config.blockClear",
-        "elinarcurios.config.aePickup" };
+        "elinarcurios.config.aePickup", "elinarcurios.config.hudSurface" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
         true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false,
         false, true, false, false, true, false, true, false, true, true, true, true, true, true, true, true, true, true,
-        true, true };
+        true, true, false };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
         0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F,
-        0F };
+        0F, 0F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
         10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F, 1F, 1F, 1F, 1F, 1F, 1F,
-        1F, 1F, 1F, 1F, 1F, 1F };
+        1F, 1F, 1F, 1F, 1F, 1F, 1F };
 
     private BagSettings() {}
 
@@ -131,7 +136,7 @@ public final class BagSettings {
     }
 
     public static boolean isChoice(int id) {
-        return id == CAT_MODEL || id == CAT_HELMET;
+        return id == CAT_MODEL || id == CAT_HELMET || id == HUD_SURFACE;
     }
 
     public static boolean visibleForModel(ItemStack bag, int id) {
@@ -145,7 +150,7 @@ public final class BagSettings {
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
         if (id >= PROTECTION && id <= BLOCK_CLEAR) return PAGE_PROTECTION;
         if (id == AE_PICKUP || (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS)) return PAGE_EFFECTS;
-        if (id >= HUD_RANGE && id <= HUD_COLOR) return PAGE_WAYPOINTS;
+        if (id == HUD_SURFACE || (id >= HUD_RANGE && id <= HUD_COLOR)) return PAGE_WAYPOINTS;
         if (id >= SHOW_BACKPACK && id <= CAT_HELMET) return PAGE_APPEARANCE;
         return 0;
     }
@@ -158,7 +163,8 @@ public final class BagSettings {
         if (page == PAGE_PROTECTION) return id - PROTECTION;
         if (id == AE_PICKUP) return TOSS_DELAY_SECONDS - BUFF_WELL_FED + 1;
         if (page == PAGE_EFFECTS) return id - BUFF_WELL_FED;
-        if (page == PAGE_WAYPOINTS) return id - HUD_RANGE;
+        if (id == HUD_SURFACE) return 2;
+        if (page == PAGE_WAYPOINTS) return id - HUD_RANGE + (id >= HUD_TRANSPARENCY ? 1 : 0);
         if (page == PAGE_APPEARANCE) return Math.min(2, id - SHOW_BACKPACK);
         return 0;
     }

@@ -95,16 +95,16 @@ final class HoneycombLayout {
             exiting = exit;
         }
 
-        void project(double radius, double shiftX, double shiftY, double sphere, long now) {
+        void project(double radius, double shiftX, double shiftY, double sphere, boolean concave, long now) {
             double t = progress(now);
             double extent = radius * t * t * (3 - 2 * t);
             double flatX = cell.x * radius + shiftX, flatY = cell.y * radius + shiftY;
-            double k = domeScale(flatX, flatY, sphere);
+            double k = surfaceScale(flatX, flatY, sphere, concave);
             x = flatX * k;
             y = flatY * k;
             for (int i = 0; i < 6; i++) {
                 double a = flatX + extent * CORNER_X[i], b = flatY + extent * CORNER_Y[i];
-                double factor = domeScale(a, b, sphere);
+                double factor = surfaceScale(a, b, sphere, concave);
                 vx[i] = a * factor;
                 vy[i] = b * factor;
             }
@@ -133,10 +133,27 @@ final class HoneycombLayout {
         }
     }
 
-    // Perspective projection of atan(distance / sphereRadius) onto a convex cap.
-    private static double domeScale(double x, double y, double radius) {
+    private static double surfaceScale(double x, double y, double radius, boolean concave) {
         double cos = radius / Math.sqrt(radius * radius + x * x + y * y);
-        return cos / (1 + (620.0 / 920.0) * (1 - cos));
+        double convex = cos / (1 + (620.0 / 920.0) * (1 - cos));
+        // Mirror the dome's radial displacement about the flat grid. Both have unit scale at
+        // the crosshair, and the concave scale stays below 2 even when panning a locked page.
+        return concave ? 2 - convex : convex;
+    }
+
+    static int footerY(double halfHeight, boolean concave) {
+        // Leave two lines of text above the hotbar even at the largest GUI scale.
+        return (int) (concave ? Math.min(halfHeight * .76, halfHeight - 43) : halfHeight * .64);
+    }
+
+    // The diameter of a packed grid grows with the square root of its tile count.
+    // Leave room for the expanded rim, easing the zoom as tiles enter or leave.
+    static double concaveZoom(List<Slot> slots, double radius, double footer, long now) {
+        double capacity = .86 * footer / radius;
+        if (slots.size() <= capacity * capacity) return 1;
+        double count = 0;
+        for (Slot s : slots) count += s.progress(now);
+        return Math.min(1, capacity / Math.sqrt(Math.max(1, count)));
     }
 
     final List<Point> ordered = new ArrayList<>();

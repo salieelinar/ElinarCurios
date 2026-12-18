@@ -80,17 +80,22 @@ public enum HoneycombStyle {
     private static final class Preview {
 
         static final WaypointIcons ICONS = new WaypointIcons();
-        static final List<Slot> SLOTS = Arrays.asList(sample(-1), sample(0), sample(1));
+        static final List<Slot> CONVEX = samples(false), CONCAVE = samples(true);
 
-        static Slot sample(int column) {
-            Slot slot = new Slot(new Point(column), new Cell(column, 0), 0);
-            slot.project(26, 0, 0, 299, 200_000_000L);
-            return slot;
+        static List<Slot> samples(boolean concave) {
+            Slot[] slots = new Slot[3];
+            for (int i = 0; i < slots.length; i++) {
+                slots[i] = new Slot(new Point(i), new Cell(i - 1, 0), 0);
+                // Show the bend of the outer rings within the three-tile preview.
+                slots[i].project(24, 0, 0, 90, concave, 200_000_000L);
+            }
+            return Arrays.asList(slots);
         }
     }
 
     /** Same projection, fill, border and icon atlas as the in-world HUD. */
-    public void preview(int x, int y, int transparency) {
+    public void preview(int x, int y, int transparency, boolean concave) {
+        List<Slot> slots = concave ? Preview.CONCAVE : Preview.CONVEX;
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
@@ -112,11 +117,12 @@ public enum HoneycombStyle {
             GL11.glVertex2d(-77, 22);
             GL11.glVertex2d(-80, 25);
             GL11.glEnd();
-            draw(Preview.SLOTS, Preview.SLOTS.get(1), transparency);
+            draw(slots, slots.get(1), transparency);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
-            Preview.ICONS.iconAt(2, (int) Math.round(Preview.SLOTS.get(0).x), 0, 18);
+            int sideSize = (int) Math.round(slots.get(0).size * .75);
+            Preview.ICONS.iconAt(2, (int) Math.round(slots.get(0).x), 0, sideSize);
             Preview.ICONS.iconAt(1, 0, 0, 20);
-            Preview.ICONS.iconAt(12, (int) Math.round(Preview.SLOTS.get(2).x), 0, 18);
+            Preview.ICONS.iconAt(12, (int) Math.round(slots.get(2).x), 0, sideSize);
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();

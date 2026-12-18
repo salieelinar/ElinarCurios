@@ -81,7 +81,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
     private static final int VALUE_BOX_WIDTH = 42;
     private static final int SLIDER_X = 216;
     private static final int PALETTE_X = 116;
-    private static final int SWATCH_WIDTH = 36, SWATCH_HEIGHT = 20, SWATCH_COLUMNS = 8;
+    private static final int SWATCH_WIDTH = 36, SWATCH_HEIGHT = 15, SWATCH_COLUMNS = 8;
     private int dragTransparency = -1;
     private boolean extraConfigOpen;
     private int configPage = 1;
@@ -817,7 +817,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
             }
         }
 
-        int top = row + 59;
+        int top = row + 15 + 2 * SWATCH_HEIGHT + 4;
         drawRect(x + 114, top, x + 407, top + 60, 0xFF384C5F);
         fontRendererObj.drawString(ui("hudPreview"), x + 119, top + 8, BackpackButton.INK);
         fontRendererObj.drawString(ui("hudOpaque"), x + 119, top + 26, BackpackButton.MUTED);
@@ -829,7 +829,7 @@ public final class GuiInfiniteBackpack extends GuiContainer {
                 drawRect(a, b, a + 12, b + 12, 0xFF46596C);
             }
         }
-        style.preview(x + 317, top + 30, amount);
+        style.preview(x + 317, top + 30, amount, BagSettings.hudConcave(bag));
     }
 
     private void drawGroupTitle(int id, String key) {
