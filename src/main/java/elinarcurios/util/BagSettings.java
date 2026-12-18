@@ -76,6 +76,8 @@ public final class BagSettings {
     public static final int PREVENT_DISARM = 44;
     public static final int BLOCK_CLEAR = 45;
     public static final int AE_PICKUP = 46;
+    // Start every bag on concave, including previews that saved the old "hudSurface" default.
+    // An explicit convex choice (0) under "hudSurfaceChoice" must survive subsequent updates.
     public static final int HUD_SURFACE = 47;
     public static final int COUNT = 48;
     private static final String AE_KEY = "aeSecurityKey";
@@ -97,7 +99,7 @@ public final class BagSettings {
         "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds",
         "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws", "catHelmet",
         "protection", "damageImmunity", "deathImmunity", "cleanse", "extinguish", "clearWarp", "hazmat", "apiarist",
-        "spaceSuit", "preventDisarm", "blockClear", "aePickup", "hudSurface" };
+        "spaceSuit", "preventDisarm", "blockClear", "aePickup", "hudSurfaceChoice" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -124,7 +126,7 @@ public final class BagSettings {
         true, true, false };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
         0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F,
-        0F, 0F };
+        0F, 1F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
         10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F, 1F, 1F, 1F, 1F, 1F, 1F,
         1F, 1F, 1F, 1F, 1F, 1F, 1F };
