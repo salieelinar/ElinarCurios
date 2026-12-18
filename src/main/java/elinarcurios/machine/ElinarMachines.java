@@ -26,8 +26,7 @@ import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
  * <li>{@link #ID_ADVANCED_RADIO_HATCH} = 23111 —— 高级放射仓（旧号 19104）</li>
  * <li>{@link #ID_HIGH_TIER_ASSEMBLY_LINE} = 23112 —— 高级装配线（旧号 32030）</li>
  * </ul>
- * v1.0.0c2 / c2a 是过渡版（新旧号双注册 + {@code /Elinar idmigrate}）；v1.0.0c3 起
- * <b>只注册新号</b>，旧号仅留在 {@link #ID_MAP} 里给迁移/校验逻辑识别。
+ * v1.0.0c3 起只注册新号。旧号可能已被其他模组使用，仅供 {@code /Elinar idcheck} 查询。
  * 取号前请实测 FullPack 全库是否已有同号（参考 {@code D:\Agent\GTNH\ref\mte-id-survey.txt}）。
  *
  * <p>
@@ -138,31 +137,9 @@ public final class ElinarMachines {
     /** 装配线是 LuV+ 的机器，镜像统一取 IV 档（tier 6）—— 覆盖绝大多数装配线配方，且不吃满档贴图。 */
     public static final int TIER_MIRROR = 6;
 
-    /**
-     * 旧号 → 新号。
-     *
-     * <p>
-     * v1.0.0c3 起旧号<b>不再注册</b>（腾给 TST），这张表只给迁移/校验逻辑识别：
-     * 物品 damage 修正、{@code /Elinar idcheck} 报旧号残留、锁死机器的提示。
-     */
-    public static final java.util.Map<Integer, Integer> ID_MAP;
-
-    static {
-        final java.util.Map<Integer, Integer> map = new java.util.LinkedHashMap<>();
-        map.put(19082, ID_VOID_NODE);
-        map.put(19083, ID_INPUT_HATCH_ADJUSTABLE);
-        map.put(19084, ID_COMPREHENSIVE_MINING_PLANT);
-        map.put(19085, ID_PATTERN_REDSTONE_DETECTOR);
-        map.put(19086, ID_BEAM_FLUX_MULTIPLIER);
-        map.put(19087, ID_BEAM_VOID_INPUT_HATCH);
-        map.put(19088, ID_BEAM_VOID_STORAGE);
-        map.put(19089, ID_BEAM_VOID_OUTPUT_HATCH);
-        map.put(19090, ID_BEAM_VOID_INPUT_CHAMBER);
-        map.put(19102, ID_MIRROR_ITEM);
-        map.put(19103, ID_MIRROR_FLUID);
-        map.put(19104, ID_ADVANCED_RADIO_HATCH);
-        map.put(32030, ID_HIGH_TIER_ASSEMBLY_LINE);
-        ID_MAP = java.util.Collections.unmodifiableMap(map);
+    /** Historical ID match only. Other mods may now own these numbers. */
+    public static boolean isLegacyMachineId(int id) {
+        return (id >= 19082 && id <= 19090) || (id >= 19102 && id <= 19104) || id == 32030;
     }
 
     /**

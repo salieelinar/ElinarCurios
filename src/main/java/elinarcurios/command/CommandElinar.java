@@ -8,12 +8,14 @@ import java.util.Locale;
 import net.minecraft.command.ICommand;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 
 import cpw.mods.fml.common.FMLLog;
 import elinarcurios.Config;
+import elinarcurios.machine.ElinarMachines;
 import elinarcurios.machine.MTEComprehensiveMiningPlant;
 import elinarcurios.machine.MinerRegistry;
 import elinarcurios.machine.MinerScheduler;
@@ -24,7 +26,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 /** Commands for personal wireless-network mining plants and server administration. */
 public class CommandElinar implements ICommand {
 
-    private static final String USAGE = "/Elinar <infiore|setore|global|meflush|idmigrate|idcheck|gtid|help>";
+    private static final String USAGE = "/Elinar <infiore|setore|global|meflush|idcheck|gtid|help>";
 
     @Override
     public String getCommandName() {
@@ -76,10 +78,6 @@ public class CommandElinar implements ICommand {
         if (!global && !requireAdmin(sender)) return;
         if ("meflush".equals(sub)) {
             meFlushStatus(sender);
-            return;
-        }
-        if ("idmigrate".equals(sub)) {
-            machineIdMigrate(sender);
             return;
         }
         if ("idcheck".equals(sub)) {
@@ -338,52 +336,42 @@ public class CommandElinar implements ICommand {
     }
 
     // ------------------------------------------------------------------
-    // /Elinar idmigrate —— 修旧号物品（c3 只注册 23100-23112；旧号仅作识别）
-    // ------------------------------------------------------------------
-
-    private void machineIdMigrate(ICommandSender sender) {
-        send(sender, EnumChatFormatting.GOLD + "===== 旧号物品修正（本版只注册 23100-23112）=====");
-        send(sender, EnumChatFormatting.GRAY + "扫描已加载的机器方块 / 机器物品 / 玩家背包 / 掉落物……");
-        final elinarcurios.machine.MachineIdMigration.Stats stats = elinarcurios.machine.MachineIdMigration
-            .migrateAll();
-        send(
-            sender,
-            EnumChatFormatting.GREEN + "完成：修正物品 "
-                + stats.stacksFixed
-                + " 个 / 迁移机器 "
-                + stats.tilesMigrated
-                + " 台 / 扫描世界 "
-                + stats.worldsScanned
-                + " 个 / 玩家 "
-                + stats.playersScanned
-                + " 名");
-        if (stats.tilesLocked > 0) {
-            send(
-                sender,
-                EnumChatFormatting.RED + "发现 "
-                    + stats.tilesLocked
-                    + " 台旧号机器已经处于锁死状态（旧号在本版不注册）。它们不会在这里自动救活："
-                    + "请装回 v1.0.0c2a 跑一次迁移，再换回本版。");
-        }
-        send(sender, EnumChatFormatting.DARK_GRAY + "物品侧：背包/箱子/机器库存/掉落物会自动修正；AE 存储单元里的旧号物品" + "请在取出时自动修正，或手动取出后跑本命令。");
-    }
-
-    // ------------------------------------------------------------------
-    // /Elinar idcheck —— 检查还有没有旧号残留
+    // /Elinar idcheck —— 只读检查已加载的机器方块
     // ------------------------------------------------------------------
 
     private void machineIdCheck(ICommandSender sender) {
-        final java.util.List<String> issues = elinarcurios.machine.MachineIdMigration.checkAll();
-        if (issues.isEmpty()) {
-            send(sender, EnumChatFormatting.GREEN + "没有检测到旧号残留（只统计已加载区块里的机器方块）");
-            send(sender, EnumChatFormatting.DARK_GRAY + "物品残留靠背包/容器自动修正；离线的区块请去走一圈再查一次。");
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server == null) return;
+        int matches = 0;
+        List<String> locations = new ArrayList<>();
+        for (World world : server.worldServers) {
+            if (world == null || world.isRemote) continue;
+            for (Object tile : world.loadedTileEntityList) {
+                if (!(tile instanceof IGregTechTileEntity)) continue;
+                IGregTechTileEntity gt = (IGregTechTileEntity) tile;
+                int id = gt.getMetaTileID();
+                if (!ElinarMachines.isLegacyMachineId(id)) continue;
+                matches++;
+                if (matches > 20) continue;
+                locations.add(
+                    "维度 " + world.provider.dimensionId
+                        + " @ "
+                        + gt.getXCoord()
+                        + " "
+                        + gt.getYCoord()
+                        + " "
+                        + gt.getZCoord()
+                        + "  mID="
+                        + id);
+            }
+        }
+        if (matches == 0) {
+            send(sender, EnumChatFormatting.GREEN + "已加载的机器方块中没有匹配旧编号的机器。");
             return;
         }
-        send(sender, EnumChatFormatting.RED + "还有 " + issues.size() + " 台机器是旧号（前 20 条）：");
-        for (int i = 0; i < Math.min(20, issues.size()); i++) {
-            send(sender, EnumChatFormatting.GRAY + issues.get(i));
-        }
-        send(sender, EnumChatFormatting.YELLOW + "这些机器在本版（c3）里已锁死：装回 v1.0.0c2a 跑一次 /Elinar idmigrate，" + "再换回本版即可。");
+        send(sender, EnumChatFormatting.YELLOW + "已加载的机器中有 " + matches + " 台匹配旧编号（最多显示 20 台）：");
+        for (String location : locations) send(sender, EnumChatFormatting.GRAY + location);
+        send(sender, EnumChatFormatting.DARK_GRAY + "旧编号可能已被其他模组使用。本次只查询坐标，未修改机器或物品。");
     }
 
     // ------------------------------------------------------------------
@@ -420,10 +408,7 @@ public class CommandElinar implements ICommand {
                 + " —— 管理全服已加载的矿厂。global setore mod1|mod2|mod3 同时设置新矿厂默认值。");
         send(sender, EnumChatFormatting.YELLOW + "/Elinar meflush" + EnumChatFormatting.GRAY + " —— 查看 ME 输出快刷状态");
         send(sender, EnumChatFormatting.DARK_GRAY + "  玩家下单期间，输出总线(ME)/输出仓(ME) 改为每 tick 刷，停机 5 秒后恢复 2 秒");
-        send(sender, EnumChatFormatting.YELLOW + "/Elinar idmigrate" + EnumChatFormatting.GRAY + " —— 修正旧号机器物品");
-        send(sender, EnumChatFormatting.DARK_GRAY + "  本版只注册 23100-23112；旧号物品（背包/箱子/掉落物）会改成新号");
-        send(sender, EnumChatFormatting.DARK_GRAY + "  若报「旧号机器已锁死」：装回 v1.0.0c2a 迁移，再换回本版");
-        send(sender, EnumChatFormatting.YELLOW + "/Elinar idcheck" + EnumChatFormatting.GRAY + " —— 检查旧号残留（机器坐标）");
+        send(sender, EnumChatFormatting.YELLOW + "/Elinar idcheck" + EnumChatFormatting.GRAY + " —— 只读查询匹配旧编号的已加载机器坐标");
         send(sender, EnumChatFormatting.YELLOW + "/Elinar gtid" + EnumChatFormatting.GRAY + " —— 导出 GT 机器 ID 占用表");
         send(sender, EnumChatFormatting.DARK_GRAY + "  CSV 写到 logs/gregtech_machine_ids.csv，约 3 秒扫完，不打印明细");
         send(sender, EnumChatFormatting.YELLOW + "/Elinar help" + EnumChatFormatting.GRAY + " —— 显示本帮助");
@@ -456,7 +441,6 @@ public class CommandElinar implements ICommand {
             if (sender.canCommandSenderUseCommand(2, getCommandName())) {
                 options.add("global");
                 options.add("meflush");
-                options.add("idmigrate");
                 options.add("idcheck");
                 options.add("gtid");
             }
