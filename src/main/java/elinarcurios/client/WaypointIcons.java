@@ -6,6 +6,7 @@ import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderItem;
@@ -15,6 +16,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 import elinarcurios.waypoint.WaypointItemIcon;
 
@@ -44,12 +46,21 @@ final class WaypointIcons extends Gui {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         float oldZ = itemRender.zLevel;
+        float lightX = OpenGlHelper.lastBrightnessX, lightY = OpenGlHelper.lastBrightnessY;
         try {
-            GL11.glTranslatef(cx - size / 2f, cy - size / 2f, 100);
-            GL11.glScalef(size / 16f, size / 16f, 1);
+            // The HUD draws flat tiles without depth writes. Give 3D icons the same lighting
+            // and face occlusion as inventory slots, independent of the projected tile size.
             GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glColor4f(1, 1, 1, 1);
+            GL11.glDepthMask(true);
+            GL11.glDepthFunc(GL11.GL_LEQUAL);
+            GL11.glEnable(GL11.GL_CULL_FACE);
+            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
             RenderHelper.enableGUIStandardItemLighting();
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+            GL11.glColor4f(1, 1, 1, 1);
+            GL11.glTranslatef(cx - size / 2f, cy - size / 2f, 100);
+            float scale = size / 16f;
+            GL11.glScalef(scale, scale, scale);
             itemRender.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), stack, 0, 0);
             return true;
         } catch (RuntimeException | LinkageError | AssertionError e) {
@@ -68,6 +79,7 @@ final class WaypointIcons extends Gui {
             return false;
         } finally {
             itemRender.zLevel = oldZ;
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, lightX, lightY);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
