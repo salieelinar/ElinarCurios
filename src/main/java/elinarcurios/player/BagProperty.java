@@ -11,6 +11,7 @@ import net.minecraftforge.common.IExtendedEntityProperties;
 
 import elinarcurios.inventory.ContainerInfiniteBackpack;
 import elinarcurios.item.ItemInfiniteBackpack;
+import elinarcurios.util.BagSettings;
 
 /**
  * Player property holding the worn Infinite Backpack.
@@ -47,6 +48,7 @@ public class BagProperty implements IExtendedEntityProperties {
         if (wearable != null && player instanceof EntityPlayerMP) return;
         wearable = compound.hasKey("wearable") ? ItemStack.loadItemStackFromNBT(compound.getCompoundTag("wearable"))
             : null;
+        if (player instanceof EntityPlayerMP) BagSettings.repair(wearable);
     }
 
     @Override
@@ -57,6 +59,7 @@ public class BagProperty implements IExtendedEntityProperties {
     public boolean equipCopy(ItemStack stack) {
         if (wearable != null || !ItemInfiniteBackpack.isInfiniteBackpack(stack)) return false;
         wearable = stack.copy();
+        if (player instanceof EntityPlayerMP) BagSettings.repair(wearable);
         return true;
     }
 

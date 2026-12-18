@@ -6,6 +6,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import elinarcurios.util.SettingNbt;
 import io.netty.buffer.ByteBuf;
 
 /** Persistent inventory appearance. Stack size, contents and owner data never enter a waypoint. */
@@ -84,10 +85,10 @@ public final class WaypointItemIcon {
         if (name.isEmpty() || name.getBytes(StandardCharsets.UTF_8).length > MAX_NAME_BYTES) return null;
         return new WaypointItemIcon(
             name,
-            tag.getInteger("meta"),
-            tag.getInteger("color"),
-            tag.getBoolean("face"),
-            tag.getBoolean("enchanted"));
+            SettingNbt.integer(tag, "meta", 0, Integer.MIN_VALUE, Integer.MAX_VALUE),
+            SettingNbt.integer(tag, "color", -1, -1, 0xffffff),
+            SettingNbt.flag(tag, "face", false),
+            SettingNbt.flag(tag, "enchanted", false));
     }
 
     void write(ByteBuf out) {

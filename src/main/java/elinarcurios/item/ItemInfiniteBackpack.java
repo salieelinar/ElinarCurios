@@ -20,6 +20,7 @@ import elinarcurios.common.Reference;
 import elinarcurios.network.OpenBagPacket;
 import elinarcurios.util.BagSettings;
 import elinarcurios.util.FabulousText;
+import elinarcurios.util.SettingNbt;
 
 /**
  * The Infinite Backpack item.
@@ -92,8 +93,7 @@ public class ItemInfiniteBackpack extends Item {
         if (stack == null || !stack.hasTagCompound()) return 0;
         final NBTTagCompound root = stack.getTagCompound()
             .getCompoundTag(TAG_ROOT);
-        final int page = root.getInteger(TAG_CURRENT_PAGE);
-        return page < 0 ? 0 : page >= PAGE_COUNT ? PAGE_COUNT - 1 : page;
+        return SettingNbt.integer(root, TAG_CURRENT_PAGE, 0, 0, PAGE_COUNT - 1);
     }
 
     public static void setCurrentPage(final ItemStack stack, final int page) {
@@ -147,8 +147,20 @@ public class ItemInfiniteBackpack extends Item {
             .getCompoundTag(TAG_ROOT);
         if (!root.hasKey(TAG_BUFFS, NBT.TAG_COMPOUND)) return fallback;
         final NBTTagCompound buffs = root.getCompoundTag(TAG_BUFFS);
-        if (!buffs.hasKey(buffKey)) return fallback;
-        return buffs.getBoolean(buffKey);
+        return SettingNbt.flag(buffs, buffKey, fallback);
+    }
+
+    /** Keep storage pages and unknown tags intact while repairing the remembered page and passive toggles. */
+    public static void repairPreferences(ItemStack stack) {
+        NBTTagCompound root = getRootTag(stack);
+        SettingNbt.repairPage(root, TAG_CURRENT_PAGE, PAGE_COUNT);
+        if (!root.hasKey(TAG_BUFFS, NBT.TAG_COMPOUND)) root.setTag(TAG_BUFFS, new NBTTagCompound());
+        NBTTagCompound buffs = root.getCompoundTag(TAG_BUFFS);
+        for (int i = 0; i < BUFF_KEYS.length; i++) {
+            String key = BUFF_KEYS[i];
+            if (!buffs.hasKey(key, NBT.TAG_BYTE) || (buffs.getByte(key) != 0 && buffs.getByte(key) != 1))
+                buffs.setBoolean(key, BUFF_DEFAULTS[i]);
+        }
     }
 
     private static int buffIndexOf(final String buffKey) {

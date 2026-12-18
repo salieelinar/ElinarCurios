@@ -22,6 +22,7 @@ import elinarcurios.network.LunchBoxEatSync;
 import elinarcurios.network.OpenLunchBoxPacket;
 import elinarcurios.util.LunchBoxNbt;
 import elinarcurios.util.LunchBoxSelector;
+import elinarcurios.util.SettingNbt;
 import squeek.applecore.api.food.FoodValues;
 import squeek.spiceoflife.foodtracker.FoodHistory;
 import squeek.spiceoflife.inventory.FoodContainerInventory;
@@ -129,8 +130,7 @@ public class ItemLunchBox extends ItemFoodContainer {
     public static int getCurrentPage(final ItemStack stack) {
         final NBTTagCompound root = peekRootTag(stack);
         if (root == null) return 0;
-        final int page = root.getInteger(TAG_CURRENT_PAGE);
-        return page < 0 ? 0 : page >= PAGE_COUNT ? PAGE_COUNT - 1 : page;
+        return SettingNbt.integer(root, TAG_CURRENT_PAGE, 0, 0, PAGE_COUNT - 1);
     }
 
     public static void setCurrentPage(final ItemStack stack, final int page) {

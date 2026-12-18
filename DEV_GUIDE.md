@@ -229,6 +229,25 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 
 ## 5. 关键设计备忘(下次细化的起点)
 
+### 5.0 新增或修改设置时必须遵守的兼容规则
+
+每个设置都要声明键名、存储类型、默认值和合法范围（或枚举值），读写两端使用同一套定义。允许玩家跨多个版本直接升级。
+
+| 读取时发现的情况 | 处理方式 |
+| --- | --- |
+| 缺键 | 使用当前默认值。普通配置补齐，可选字段允许用缺键表示默认状态，例如传送点缺少 `hudColor` 就跟随背包。 |
+| 类型、取值都合法 | 原样保留。特别注意 `false`、数值 0、白色编号 0 和允许为负的绑定编号。 |
+| 类型不符、列表与标量混用、越界、非法枚举、NaN 或无穷大 | 只让这一项恢复默认。不要把坏值截到上下限，不要重建整个配置或清空父标签。 |
+| 当前版本不用的键 | 跳过，不遍历清理旧键。网络 ID 保留占位，新 ID 追加，避免跨版本错位。 |
+| 重新启用旧键 | 含义相同就按当前规则校验。含义或单位变了必须换新键，即使类型相同，旧值也可能碰巧合法。确需继承时只转换明确识别的旧格式。 |
+
+**何时校验**
+
+- 启动时由 `Config` 通过 `CheckedConfiguration` 读取 `config/ElinarCurios.cfg`，只在有变化时保存。新增 Forge 配置类型时先补对应的校验和测试。
+- 服务器在加载、装备或打开背包时调用 `BagSettings.repair`。传送点和机器在各自的 NBT 加载入口用 `SettingNbt` 逐项读取，随正常存档写回。布尔值只接受 byte 0/1，数字先核对 NBT 类型，避免原版自动转换。
+- 不在启动时扫描全部玩家、区块或箱子，不在每 tick 或渲染时整表修复。普通读操作不改存档。只校验设置，保留库存、坐标、所有权、绑定和机器进度等业务数据。
+- 无需为每次新增设置维护逐版本迁移表。增加设置后补充 `tools/SettingsCheck.java`，运行 `.\gradlew.bat -I tools/check-settings.gradle checkSettings`（Linux 用 `bash gradlew` 替换命令开头的 `.\gradlew.bat`），覆盖缺键、合法边界、错误类型、越界、新旧键共存和连续加载两次。检查第二次加载结果不变，其他设置和存储内容完好。
+
 ### 5.1 语言键清单
 `item.infiniteBackpack.name` / `container.infiniteBackpack` / `itemGroup.elinarcurios` / `keys.elinarcurios.category` / `keys.elinarcurios.open` / `button.elinarcurios.equip|unequip` / `button.elinarcurios.buff.nv|fr|reg|str` / `elinarcurios:messages.already.equipped` / `item.elinarcurios.tooltip.*`
 

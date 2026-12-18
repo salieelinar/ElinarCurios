@@ -17,6 +17,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 
 import elinarcurios.gui.PatternRedstoneDetectorGui;
 import elinarcurios.mirror.PatternMirrorSource;
+import elinarcurios.util.SettingNbt;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -505,9 +506,7 @@ public class MTEPatternRedstoneDetector extends MTETieredMachineBlock implements
 
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
-        if (aNBT.hasKey(NBT_HOLD_SECONDS)) {
-            holdSeconds = clampHoldSeconds(aNBT.getInteger(NBT_HOLD_SECONDS));
-        }
+        holdSeconds = SettingNbt.integer(aNBT, NBT_HOLD_SECONDS, DEFAULT_HOLD_SECONDS, 1, Integer.MAX_VALUE);
         countdownTicks = Math.max(0L, aNBT.getLong(NBT_COUNTDOWN));
         if (aNBT.hasKey(NBT_MASTER)) {
             NBTTagCompound master = aNBT.getCompoundTag(NBT_MASTER);

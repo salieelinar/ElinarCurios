@@ -9,6 +9,7 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
 import elinarcurios.item.ItemLunchBox;
+import elinarcurios.util.SettingNbt;
 
 /**
  * 午餐盒仓库界面：{@value ContainerMultiPage#STORAGE_SLOT_COUNT} 个可见槽位是<b>当前页</b>的视图
@@ -26,6 +27,10 @@ public final class ContainerLunchBox extends ContainerMultiPage {
 
     public ContainerLunchBox(@Nonnull final ItemStack boxStack, final InventoryPlayer inventoryPlayer) {
         super(inventoryPlayer, new InventoryLunchBox((ItemLunchBox) boxStack.getItem(), boxStack), boxStack);
+        if (!inventoryPlayer.player.worldObj.isRemote) {
+            SettingNbt
+                .repairPage(ItemLunchBox.getRootTag(boxStack), ItemLunchBox.TAG_CURRENT_PAGE, ItemLunchBox.PAGE_COUNT);
+        }
         openedBox = boxStack;
         this.inventory = (InventoryLunchBox) storageInventory;
     }

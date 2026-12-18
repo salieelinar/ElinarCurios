@@ -17,6 +17,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import elinarcurios.mana.UniversalManaData;
+import elinarcurios.util.SettingNbt;
 import vazkii.botania.api.BotaniaAPI;
 import vazkii.botania.api.internal.VanillaPacketDispatcher;
 import vazkii.botania.api.item.IManaDissolvable;
@@ -421,10 +422,9 @@ public class TileUniversalManaPool extends TilePool {
     public void readCustomNBT(final NBTTagCompound cmp) {
         ownerUUID = cmp.getString(TAG_OWNER);
         displayMana = Math.max(0L, cmp.getLong(TAG_DISPLAY_MANA));
-        outputting = cmp.getBoolean(TAG_OUTPUTTING);
-        color = cmp.getInteger(TAG_COLOR);
-        manaCap = cmp.getInteger(TAG_MANA_CAP);
-        if (manaCap <= 0) manaCap = (int) DISPLAY_CAP;
+        outputting = SettingNbt.flag(cmp, TAG_OUTPUTTING, false);
+        color = SettingNbt.integer(cmp, TAG_COLOR, 0, 0, 15);
+        manaCap = SettingNbt.integer(cmp, TAG_MANA_CAP, (int) DISPLAY_CAP, 1, Integer.MAX_VALUE);
         data = null;
         account = null;
         lastVersion = -1;

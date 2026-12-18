@@ -129,7 +129,8 @@ public final class Config {
     public static void ensureLoaded() {}
 
     static {
-        final Configuration config = new Configuration(new File("config" + File.separatorChar + "ElinarCurios.cfg"));
+        final Configuration config = new CheckedConfiguration(
+            new File("config" + File.separatorChar + "ElinarCurios.cfg"));
         configFile = config;
         waypointWheelScale = config.getInt(
             "waypointWheelScale",

@@ -198,8 +198,7 @@ public final class BagSettings {
     }
 
     public static float step(final int id) {
-        if (isBoolean(id)) return 1F;
-        return pageOf(id) == 1 ? 0.1F : 1F;
+        return id == FLY_SPEED || id == FLY_VERTICAL || id == WALK_SPEED || id == JUMP ? 0.1F : 1F;
     }
 
     private static NBTTagCompound peekTag(final ItemStack stack) {
@@ -236,18 +235,45 @@ public final class BagSettings {
         return !isProtectionOption(id) || getBoolean(bag, PROTECTION);
     }
 
+    // The stored representation is byte for toggles and float for every numeric setting.
+    // Only movement settings accept fractions. A missing value must not turn into a valid zero.
+    private static float readSetting(NBTTagCompound tag, int id) {
+        String key = KEYS[id];
+        float fallback = DEFAULTS[id];
+        if (isBoolean(id)) return SettingNbt.flag(tag, key, fallback != 0F) ? 1F : 0F;
+        if (!tag.hasKey(key, NBT.TAG_FLOAT)) return fallback;
+        float value = tag.getFloat(key);
+        if (!Float.isFinite(value) || value < minValue(id) || value > maxValue(id)) return fallback;
+        return step(id) < 1F || value == (int) value ? value : fallback;
+    }
+
+    /** Called only at server-side load, equip or open boundaries. Never walk all settings from a tick/render getter. */
+    public static void repair(ItemStack stack) {
+        if (!ItemInfiniteBackpack.isInfiniteBackpack(stack)) return;
+        NBTTagCompound tag = getTag(stack);
+        boolean bound = tag.hasKey(AE_KEY, NBT.TAG_LONG);
+        if (!bound) {
+            tag.removeTag(AE_KEY);
+            tag.removeTag(KEYS[AE_PICKUP]);
+        }
+        for (int id = 0; id < COUNT; id++) {
+            if (retired(id) || (id == AE_PICKUP && !bound)) continue;
+            String key = KEYS[id];
+            float value = readSetting(tag, id);
+            if (isBoolean(id)) {
+                if (!tag.hasKey(key, NBT.TAG_BYTE) || tag.getByte(key) != value) tag.setBoolean(key, value != 0F);
+            } else if (!tag.hasKey(key, NBT.TAG_FLOAT) || tag.getFloat(key) != value) tag.setFloat(key, value);
+        }
+        ItemInfiniteBackpack.repairPreferences(stack);
+    }
+
     public static float getFloat(final ItemStack stack, final int id) {
         if (id < 0 || id >= COUNT) return 0F;
         if (retired(id)) return DEFAULTS[id];
         final NBTTagCompound tag = peekTag(stack);
-        if (tag == null || !tag.hasKey(KEYS[id])) return DEFAULTS[id];
+        if (tag == null) return DEFAULTS[id];
         if (id == AE_PICKUP && !tag.hasKey(AE_KEY, NBT.TAG_LONG)) return 0F;
-        // Booleans are stored as NBT booleans (byte tags); reading them with getFloat would
-        // throw a ClassCastException, so they take a separate path.
-        if (isBoolean(id)) return tag.getBoolean(KEYS[id]) ? 1F : 0F;
-        if (id == HUD_COLOR || id == HUD_TRANSPARENCY || id == HUD_BEND || id == HUD_TILE_SIZE || isChoice(id))
-            return clamp(id, tag.getFloat(KEYS[id]));
-        return tag.getFloat(KEYS[id]);
+        return readSetting(tag, id);
     }
 
     public static boolean getBoolean(final ItemStack stack, final int id) {
@@ -255,17 +281,11 @@ public final class BagSettings {
     }
 
     public static float clamp(final int id, final float value) {
+        if (id < 0 || id >= COUNT) return 0F;
+        if (!Float.isFinite(value)) return DEFAULTS[id];
         if (isBoolean(id)) return value == 0F ? 0F : 1F;
-        if (isChoice(id) || id == ITEM_MAGNET_RADIUS
-            || id == TOSS_DELAY_SECONDS
-            || id == HUD_RANGE
-            || id == HUD_TRANSPARENCY
-            || id == HUD_BEND
-            || id == HUD_TILE_SIZE
-            || id == HUD_COLOR) return Math.max(minValue(id), Math.min(Math.round(value), maxValue(id)));
-        final float max = maxValue(id);
-        if (value < 0F) return 0F;
-        return value > max ? max : value;
+        float adjusted = step(id) < 1F ? value : Math.round(value);
+        return Math.max(minValue(id), Math.min(adjusted, maxValue(id)));
     }
 
     /** Writes a value (clamped to its range). Returns the value actually stored. */

@@ -19,6 +19,7 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 
 import elinarcurios.gui.BeamFluxMultiplierGui;
+import elinarcurios.util.SettingNbt;
 import gregtech.api.enums.Dyes;
 import gregtech.api.enums.Mods;
 import gregtech.api.enums.Textures;
@@ -367,9 +368,7 @@ public class MTEBeamFluxMultiplier extends MTEHatchInputBeamline {
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
-        if (aNBT.hasKey(NBT_MULTIPLIER)) {
-            multiplier = clampMultiplier(aNBT.getInteger(NBT_MULTIPLIER));
-        }
+        multiplier = SettingNbt.integer(aNBT, NBT_MULTIPLIER, MIN_MULTIPLIER, MIN_MULTIPLIER, MAX_MULTIPLIER);
     }
 
     // ------------------------------------------------------------------

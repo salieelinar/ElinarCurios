@@ -23,6 +23,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 
 import elinarcurios.gui.MirrorGui;
 import elinarcurios.mirror.PatternMirrorSource;
+import elinarcurios.util.SettingNbt;
 import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -278,16 +279,13 @@ public class MTEHatchPatternMirrorFluid extends MTEHatchInput implements IPatter
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
-        slotIndex = Math.max(1, aNBT.getInteger(NBT_SLOT));
+        slotIndex = SettingNbt.integer(aNBT, NBT_SLOT, 1, 1, MAX_SLOT);
         if (aNBT.hasKey(NBT_MASTER)) {
             NBTTagCompound master = aNBT.getCompoundTag(NBT_MASTER);
             masterX = master.getInteger("x");
             masterY = master.getInteger("y");
             masterZ = master.getInteger("z");
             masterSet = true;
-        }
-        if (slotIndex > MAX_SLOT) {
-            slotIndex = MAX_SLOT;
         }
     }
 

@@ -12,6 +12,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.WorldSavedData;
 
+import elinarcurios.util.SettingNbt;
+
 /** One overworld MapStorage record per player. Parent zero denotes a dimension root. */
 public final class WaypointBook extends WorldSavedData {
 
@@ -67,14 +69,11 @@ public final class WaypointBook extends WorldSavedData {
             node.dim = n.getInteger("dim");
             node.parent = n.getInteger("parent");
             node.slot = n.getByte("slot");
-            node.icon = n.getByte("icon") & 255;
             if (n.hasKey("itemIcon", 10)) node.itemIcon = WaypointItemIcon.load(n.getCompoundTag("itemIcon"));
             node.folder = n.getBoolean("folder");
+            node.icon = SettingNbt.unsignedByte(n, "icon", node.folder ? 7 : 0, ICON_COUNT - 1);
             // Missing on legacy points. Zero is an explicit white tile, never the default.
-            if (!node.folder && n.hasKey("hudColor", 1)) {
-                int color = n.getByte("hudColor");
-                if (color >= 0 && color < COLOR_COUNT) node.hudColor = color;
-            }
+            if (!node.folder) node.hudColor = SettingNbt.unsignedByte(n, "hudColor", FOLLOW_BAG, COLOR_COUNT - 1);
             node.name = n.getString("name");
             node.x = n.getDouble("x");
             node.y = n.getDouble("y");
@@ -271,12 +270,14 @@ public final class WaypointBook extends WorldSavedData {
         nodes.clear();
         nextId = Math.max(1, nbt.getInteger("next"));
         revision = nbt.getInteger("revision");
-        home = nbt.getInteger("home");
-        for (int i = 0; i < pins.length; i++) pins[i] = nbt.hasKey("pin" + i) ? nbt.getInteger("pin" + i) : null;
+        home = SettingNbt.integer(nbt, "home", 0, 0, Integer.MAX_VALUE);
+        for (int i = 0; i < pins.length; i++) pins[i] = nbt.hasKey("pin" + i, 3) ? nbt.getInteger("pin" + i) : null;
         NBTTagList entries = nbt.getTagList("nodes", 10);
         for (int i = 0; i < entries.tagCount(); i++) {
             Node n = Node.load(entries.getCompoundTagAt(i));
             if (n.id > 0 && n.slot >= 0 && n.slot < SLOTS) nodes.put(n.id, n);
         }
+        Node target = nodes.get(home);
+        if (target == null || target.folder) home = 0;
     }
 }

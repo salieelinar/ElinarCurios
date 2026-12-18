@@ -7,6 +7,7 @@ import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 
 import elinarcurios.item.ItemInfiniteBackpack;
+import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 
 /**
@@ -23,6 +24,7 @@ public final class ContainerInfiniteBackpack extends ContainerMultiPage {
             inventoryPlayer,
             new InventoryInfiniteBackpack(bagStack, ItemInfiniteBackpack.getCurrentPage(bagStack)),
             inventoryPlayer.getCurrentItem() == bagStack ? bagStack : null);
+        if (!inventoryPlayer.player.worldObj.isRemote) BagSettings.repair(bagStack);
         held = inventoryPlayer.getCurrentItem() == bagStack;
         this.inventory = (InventoryInfiniteBackpack) storageInventory;
         inventory.openInventory();

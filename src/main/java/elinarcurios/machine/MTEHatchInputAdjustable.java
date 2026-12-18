@@ -10,6 +10,7 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 
 import elinarcurios.gui.MTEHatchInputAdjustableGui;
+import elinarcurios.util.SettingNbt;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -60,7 +61,8 @@ public class MTEHatchInputAdjustable extends MTEHatchInput {
 
     @Override
     public int getCapacity() {
-        return getConfiguredCapacity();
+        // A repaired capacity must not destroy existing fluid or make space negative. Only explicit edits truncate.
+        return mFluid == null ? getConfiguredCapacity() : Math.max(getConfiguredCapacity(), mFluid.amount);
     }
 
     public int getConfiguredCapacity() {
@@ -94,12 +96,7 @@ public class MTEHatchInputAdjustable extends MTEHatchInput {
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
-        if (aNBT.hasKey(NBT_CAPACITY)) {
-            configuredCapacity = Math.max(MIN_CAPACITY, Math.min(MAX_CAPACITY, aNBT.getInteger(NBT_CAPACITY)));
-            if (mFluid != null && mFluid.amount > configuredCapacity) {
-                mFluid.amount = configuredCapacity;
-            }
-        }
+        configuredCapacity = SettingNbt.integer(aNBT, NBT_CAPACITY, DEFAULT_CAPACITY, MIN_CAPACITY, MAX_CAPACITY);
     }
 
     @Override

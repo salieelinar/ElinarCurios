@@ -19,6 +19,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 
 import elinarcurios.beam.BeamVoidLink;
 import elinarcurios.gui.BeamVoidOutputGui;
+import elinarcurios.util.SettingNbt;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -630,15 +631,12 @@ public class MTEHatchBeamVoidOutput extends MTEHatchInputBeamline implements IBe
             }
             bound = storageId != null || coordFallback;
         }
-        if (aNBT.hasKey(NBT_SETTINGS)) {
-            final NBTTagCompound settings = aNBT.getCompoundTag(NBT_SETTINGS);
-            particleId = settings.getInteger("particle");
-            if (particleId < 0 || particleId >= MTEBeamVoidStorage.SAVED_PARTICLE_COUNT) particleId = -1;
-            ratePerSecond = Math.max(0L, Math.min(Integer.MAX_VALUE, settings.getLong("rate")));
-            energyEv = Math.max(0.0D, Math.min(1.0E18D, settings.getDouble("energyEv")));
-            followMachine = !settings.hasKey("follow") || settings.getBoolean("follow");
-            followRedstone = settings.getBoolean("followRedstone");
-        }
+        final NBTTagCompound settings = aNBT.getCompoundTag(NBT_SETTINGS);
+        particleId = SettingNbt.integer(settings, "particle", -1, -1, MTEBeamVoidStorage.SAVED_PARTICLE_COUNT - 1);
+        ratePerSecond = SettingNbt.longValue(settings, "rate", 0L, 0L, Integer.MAX_VALUE);
+        energyEv = SettingNbt.doubleValue(settings, "energyEv", 0D, 0D, 1.0E18D);
+        followMachine = SettingNbt.flag(settings, "follow", true);
+        followRedstone = SettingNbt.flag(settings, "followRedstone", false);
     }
 
     // ------------------------------------------------------------------

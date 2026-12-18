@@ -1,0 +1,22 @@
+// Run with ./gradlew -I tools/check-settings.gradle checkSettings. No game instance or player save required.
+rootProject { p ->
+    p.afterEvaluate {
+        def classes = p.layout.buildDirectory.dir('settings-check/classes')
+        def cp = p.sourceSets.main.output + p.sourceSets.main.compileClasspath
+        def compileCheck = p.tasks.register('compileSettingsCheck', JavaCompile) {
+            source p.file('tools/SettingsCheck.java')
+            classpath = cp
+            destinationDirectory.set(classes)
+            javaCompiler.set(p.javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(8)) })
+            options.encoding = 'UTF-8'
+            options.compilerArgs.add('-proc:none')
+        }
+        p.tasks.register('checkSettings', JavaExec) {
+            dependsOn compileCheck
+            javaLauncher.set(p.javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(8)) })
+            classpath = p.files(classes) + cp
+            mainClass.set('elinarcurios.SettingsCheck')
+            doFirst { workingDir temporaryDir }
+        }
+    }
+}

@@ -41,6 +41,7 @@ import appeng.util.Platform;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 import elinarcurios.Config;
+import elinarcurios.util.SettingNbt;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -769,18 +770,18 @@ public class MTEComprehensiveMiningPlant extends MTEEnhancedMultiBlockBase<MTECo
         super.loadNBTData(aNBT);
         resources = null;
         wasWorking = false;
-        oreParallel = Math.max(1, Math.min(MAX_ORE_PARALLEL, aNBT.getInteger("oreParallel")));
-        fluidParallel = aNBT.hasKey("fluidParallel")
-            ? Math.max(0, Math.min(MAX_FLUID_PARALLEL, aNBT.getInteger("fluidParallel")))
-            : 1;
-        configuredOre = aNBT.hasKey("configuredOre") ? aNBT.getInteger("configuredOre") : oreParallel;
-        configuredFluid = aNBT.hasKey("configuredFluid") ? aNBT.getInteger("configuredFluid") : fluidParallel;
-        if (configuredOre < 1) configuredOre = 1;
-        if (configuredOre > MAX_ORE_PARALLEL) configuredOre = MAX_ORE_PARALLEL;
-        if (configuredFluid < 0) configuredFluid = 0;
-        if (configuredFluid > MAX_FLUID_PARALLEL) configuredFluid = MAX_FLUID_PARALLEL;
-        // 老存档没有 miningMode：按配置默认档开局（默认 mod2 汇集），行为和 v1.2.29 一致。
-        mode = clampMode(aNBT.hasKey("miningMode") ? aNBT.getInteger("miningMode") : Config.infMinerMode);
+        oreParallel = SettingNbt.integer(aNBT, "oreParallel", 1, 1, MAX_ORE_PARALLEL);
+        fluidParallel = SettingNbt.integer(aNBT, "fluidParallel", 1, 0, MAX_FLUID_PARALLEL);
+        // Older saves only carried live parallels. Preserve them when the edit fields are absent.
+        configuredOre = SettingNbt
+            .integer(aNBT, "configuredOre", aNBT.hasKey("configuredOre") ? 1 : oreParallel, 1, MAX_ORE_PARALLEL);
+        configuredFluid = SettingNbt.integer(
+            aNBT,
+            "configuredFluid",
+            aNBT.hasKey("configuredFluid") ? 1 : fluidParallel,
+            0,
+            MAX_FLUID_PARALLEL);
+        mode = SettingNbt.integer(aNBT, "miningMode", Config.infMinerMode, MODE_REALTIME, MODE_SETTLE);
         int legacyTicks = Math.min(86400, Math.max(0, aNBT.getInteger("settleSeconds"))) * TICKS_PER_SECOND;
         boolean hasPaidTicks = aNBT.hasKey("paidTicks");
         progress.restore(
