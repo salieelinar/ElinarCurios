@@ -45,7 +45,11 @@ public enum HoneycombStyle {
     }
 
     public static HoneycombStyle get(int id) {
-        return id >= 0 && id < PALETTE.length ? PALETTE[id] : CYAN;
+        return CYAN.resolve(id);
+    }
+
+    HoneycombStyle resolve(int override) {
+        return override >= 0 && override < PALETTE.length ? PALETTE[override] : this;
     }
 
     public String label() {
@@ -69,8 +73,9 @@ public enum HoneycombStyle {
     private void drawCell(Slot slot, boolean hot, float alpha) {
         if (!slot.onScreen || slot.opacity <= 0) return;
         float opacity = (float) slot.opacity;
-        if (alpha > 0) polygon(slot, GL11.GL_POLYGON, hot ? selectedFill : fill, alpha * opacity);
-        polygon(slot, GL11.GL_LINE_LOOP, hot ? 0xFFCA52 : accent, (hot ? 1F : .9F) * opacity);
+        HoneycombStyle style = resolve(slot.point.hudColor);
+        if (alpha > 0) polygon(slot, GL11.GL_POLYGON, hot ? style.selectedFill : style.fill, alpha * opacity);
+        polygon(slot, GL11.GL_LINE_LOOP, hot ? 0xFFCA52 : style.accent, (hot ? 1F : .9F) * opacity);
     }
 
     private static void polygon(Slot slot, int mode, int rgb, float alpha) {

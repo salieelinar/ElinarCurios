@@ -16,6 +16,7 @@ import net.minecraft.world.WorldSavedData;
 public final class WaypointBook extends WorldSavedData {
 
     public static final int ICON_COUNT = 180;
+    public static final int FOLLOW_BAG = -1, COLOR_COUNT = 16;
 
     public static final int SLOTS = 24, MAX_NODES = 2048;
     public static final int MAX_FOLDER_DEPTH = 4;
@@ -32,6 +33,7 @@ public final class WaypointBook extends WorldSavedData {
     public static final class Node {
 
         public int id, dim, parent, slot, icon;
+        public int hudColor = FOLLOW_BAG;
         public WaypointItemIcon itemIcon;
         public boolean folder;
         public String name;
@@ -49,6 +51,7 @@ public final class WaypointBook extends WorldSavedData {
             n.setBoolean("folder", folder);
             n.setString("name", name);
             if (!folder) {
+                if (hudColor >= 0 && hudColor < COLOR_COUNT) n.setByte("hudColor", (byte) hudColor);
                 n.setDouble("x", x);
                 n.setDouble("y", y);
                 n.setDouble("z", z);
@@ -67,6 +70,11 @@ public final class WaypointBook extends WorldSavedData {
             node.icon = n.getByte("icon") & 255;
             if (n.hasKey("itemIcon", 10)) node.itemIcon = WaypointItemIcon.load(n.getCompoundTag("itemIcon"));
             node.folder = n.getBoolean("folder");
+            // Missing on legacy points. Zero is an explicit white tile, never the default.
+            if (!node.folder && n.hasKey("hudColor", 1)) {
+                int color = n.getByte("hudColor");
+                if (color >= 0 && color < COLOR_COUNT) node.hudColor = color;
+            }
             node.name = n.getString("name");
             node.x = n.getDouble("x");
             node.y = n.getDouble("y");

@@ -236,6 +236,7 @@ public final class WaypointServer {
                         return "invalid";
                 }
         }
+        if (q.hudColor != null && n != null && !n.folder) n.hudColor = q.hudColor;
         book.changed(q.op == Op.DELETE || (q.op == Op.PIN && q.id == 0));
         return "";
     }

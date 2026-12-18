@@ -37,6 +37,8 @@ public final class WaypointPacket implements IMessage {
 
     public Op op;
     public int token, revision, id, dim, parent, slot, icon;
+    /** Absent on legacy edits. FOLLOW_BAG is an explicit reset. */
+    public Integer hudColor;
     public WaypointItemIcon itemIcon;
     public String name = "";
     public double x, y, z;
@@ -57,6 +59,9 @@ public final class WaypointPacket implements IMessage {
         byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
         out.writeByte(bytes.length)
             .writeBytes(bytes);
+        // A legacy optional item icon starts with a nonzero registry name length.
+        if (hudColor != null) out.writeByte(0)
+            .writeByte(hudColor);
         if (itemIcon != null) itemIcon.write(out);
     }
 
@@ -65,6 +70,7 @@ public final class WaypointPacket implements IMessage {
         // Opcode, five ints, slot, icon, three doubles and the name length.
         op = null;
         itemIcon = null;
+        hudColor = null;
         if (in.readableBytes() < 48) return;
         int code = in.readUnsignedByte();
         if (code >= Op.values().length) return;
@@ -86,6 +92,19 @@ public final class WaypointPacket implements IMessage {
         }
         name = in.toString(in.readerIndex(), length, StandardCharsets.UTF_8);
         in.skipBytes(length);
+        if (in.isReadable() && in.getByte(in.readerIndex()) == 0) {
+            if (in.readableBytes() < 2 || (op != Op.ADD && op != Op.ADD_FROM_ORIGIN && op != Op.EDIT)) {
+                op = null;
+                return;
+            }
+            in.skipBytes(1);
+            int color = in.readByte();
+            if (color < WaypointBook.FOLLOW_BAG || color >= WaypointBook.COLOR_COUNT) {
+                op = null;
+                return;
+            }
+            hudColor = color;
+        }
         if (in.isReadable()) {
             if (op != Op.ADD && op != Op.ADD_FROM_ORIGIN && op != Op.FOLDER && op != Op.WRAP && op != Op.EDIT)
                 op = null;

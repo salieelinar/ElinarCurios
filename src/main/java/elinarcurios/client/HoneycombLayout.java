@@ -51,13 +51,19 @@ final class HoneycombLayout {
     static final class Point {
 
         final int id;
+        final int hudColor;
         double x, y, distance2;
         double markerX, markerY;
         boolean visible, inFront;
         Slot slot;
 
         Point(int id) {
+            this(id, -1);
+        }
+
+        Point(int id, int hudColor) {
             this.id = id;
+            this.hudColor = hudColor;
         }
     }
 

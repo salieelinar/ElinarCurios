@@ -20,6 +20,8 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import elinarcurios.ElinarCurios;
+import elinarcurios.util.BagSettings;
+import elinarcurios.util.BagUtils;
 import elinarcurios.util.DimensionNames;
 import elinarcurios.waypoint.WaypointBook;
 import elinarcurios.waypoint.WaypointBook.Node;
@@ -57,6 +59,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     private boolean inventoryPalette;
     private final int[] creationPosition = new int[3];
     private WaypointItemIcon itemIcon;
+    private WaypointColorPicker colorPicker;
     private final WaypointIcons icons = new WaypointIcons();
     private int pinTarget = -1;
     private static int nextToken;
@@ -176,6 +179,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         q.id = selectedId;
         q.icon = icon;
         if (op == Op.EDIT || op == Op.ADD || op == Op.FOLDER || op == Op.WRAP) q.itemIcon = itemIcon;
+        if (colorPicker != null && (op == Op.EDIT || op == Op.ADD)) q.hudColor = colorPicker.value;
         return q;
     }
 
@@ -739,6 +743,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     protected void mouseClicked(int x, int y, int button) {
         if (!ready || waiting) return;
         if (form != null) {
+            if (colorPicker != null && colorPicker.click(x, y, button)) return;
             if (button == 1) {
                 closeForm();
                 return;
@@ -955,6 +960,7 @@ public final class GuiWaypointWheel extends GuiScreen {
     public void handleMouseInput() {
         super.handleMouseInput();
         int delta = Mouse.getEventDWheel();
+        if (colorPicker != null && colorPicker.open) return;
         if (delta != 0 && form != null && form != Op.DELETE && !inventoryPalette && !waiting) {
             int x = Mouse.getEventX() * width / mc.displayWidth;
             int y = height - 1 - Mouse.getEventY() * height / mc.displayHeight;
@@ -998,6 +1004,7 @@ public final class GuiWaypointWheel extends GuiScreen {
 
     private void closeForm() {
         thumbGrab = -1;
+        colorPicker = null;
         form = null;
         fields = new GuiTextField[0];
         buttonList.clear();
@@ -1253,6 +1260,12 @@ public final class GuiWaypointWheel extends GuiScreen {
             return;
         }
         boolean coords = form == Op.EDIT && n != null && !n.folder;
+        if (form == Op.ADD || coords) {
+            // Rebuilding after a window resize or item pick must preserve the unsaved choice.
+            int color = colorPicker != null ? colorPicker.value : coords ? n.hudColor : WaypointBook.FOLLOW_BAG;
+            int titleWidth = fontRendererObj.getStringWidth(pointTitle());
+            colorPicker = new WaypointColorPicker(left() + 32 + titleWidth, top() + 5, color);
+        } else colorPicker = null;
         fields = new GuiTextField[coords ? 4 : 1];
         fields[0] = new GuiTextField(fontRendererObj, left() + 10, top() + 25, 252, 16);
         fields[0].setMaxStringLength(48);
@@ -1279,6 +1292,10 @@ public final class GuiWaypointWheel extends GuiScreen {
         }
     }
 
+    private String pointTitle() {
+        return fit(tr(form == Op.ADD ? "add" : "editPoint"), 98);
+    }
+
     private void drawForm(int mx, int my, float partial) {
         Node n = book.nodes.get(selectedId);
         boolean deleting = form == Op.DELETE;
@@ -1292,7 +1309,8 @@ public final class GuiWaypointWheel extends GuiScreen {
             : tr(
                 form.name()
                     .toLowerCase(java.util.Locale.ROOT));
-        if (form == Op.EDIT && n != null) heading = tr(n.folder ? "editFolder" : "editPoint");
+        if (colorPicker != null) heading = pointTitle();
+        else if (form == Op.EDIT && n != null) heading = tr("editFolder");
         drawString(fontRendererObj, heading, x + 28, y + start + 9, 0xfff1d9);
         String dimension = dimensionName(dim) + "  ·  DIM " + dim;
         drawString(
@@ -1330,6 +1348,22 @@ public final class GuiWaypointWheel extends GuiScreen {
             for (GuiTextField field : fields) field.drawTextBox();
         }
         super.drawScreen(mx, my, partial);
+        if (colorPicker != null) {
+            ItemStack bag = BagUtils.waypointBag(mc.thePlayer);
+            HoneycombStyle style = HoneycombStyle.get((int) BagSettings.getFloat(bag, BagSettings.HUD_COLOR));
+            colorPicker.draw(fontRendererObj, style, mx, my);
+            if (colorPicker.open) return;
+            if (colorPicker.overButton(mx, my)) {
+                String label = colorPicker.value == WaypointBook.FOLLOW_BAG ? tr("followBag") : tr("fixedColor");
+                String color = style.resolve(colorPicker.value)
+                    .label();
+                drawHoveringText(
+                    java.util.Arrays.asList(label + " · " + color, tr("colorHelp")),
+                    mx,
+                    Math.max(my, 17),
+                    fontRendererObj);
+            }
+        }
         if (!deleting && inventoryPalette) {
             int slot = inventorySlotAt(mx, my);
             ItemStack stack = slot < 0 ? null : mc.thePlayer.inventory.getStackInSlot(slot);
@@ -1419,6 +1453,7 @@ public final class GuiWaypointWheel extends GuiScreen {
         }
         if (waiting) return;
         if (form != null) {
+            if (colorPicker != null && colorPicker.open) return;
             if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) {
                 for (Object item : buttonList) {
                     GuiButton button = (GuiButton) item;

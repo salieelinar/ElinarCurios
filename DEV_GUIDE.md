@@ -238,6 +238,8 @@ python tools/check-beam-compat.py "dist/ElinarCurios-$version.jar"
 
 蜂窝曲面、曲率模式、旧曲率和球体直径的 ID 47–50 只保留网络占位。ID 51 继续使用蜂窝块大小 `hudTileSize`（75%–150%），ID 52 是弯曲程度 `hudBend`（0%–250%）。两项都使用整数百分比，默认 100%。分类按钮编号从设置按钮区之后开始，随 `BagSettings.COUNT` 移动。
 
+背包 `settings.hudColor` 仍是全局配色。传送点在玩家的 `WaypointBook` 中另存可选字节 `hudColor`（0–15），白色为 0。缺键、类型不符或越界都跟随背包，恢复跟随后省略该字段。编辑包在可选物品图标前使用零长度标记和一个有符号颜色字节，-1 表示恢复跟随。旧包没有这个标记时保留原色。改背包颜色不用重写点位。
+
 锁定后按基础 FOV 把转头角度换算为整张网格的平移量，再以准星为中心对格心和六个顶点应用凹面公式。弯曲程度 0% 为平面，100% 沿用 `6b807be` 的凹面投影。格子数量不参与缩放。临时 FOV 只影响世界标记的投影。用 `tools/HoneycombLayoutCheck.java` 核对旧版公式、点位增减时的尺寸、转头时的多边形分离和准星命中。
 
 外观设置按背包保存在 `settings` 下。ID 31–34 依次是 `showBackpack`、`catModel`、`catPaws`、`catHelmet`。仅当四个护甲槽穿齐对应的 `latex_cat_suit_*` 物品时才使用新外观。追踪玩家通过 `BagAppearancePacket` 获取一个字节的公开外观标志，详见 `CatAppearance`。护甲本身仍由原版同步。

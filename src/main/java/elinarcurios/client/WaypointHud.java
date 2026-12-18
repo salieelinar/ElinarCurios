@@ -115,7 +115,9 @@ public final class WaypointHud {
     private void rebuildPoints() {
         resetView();
         points.clear();
-        for (Node n : book.nodes.values()) if (!n.folder && n.dim == dimension) points.add(new Point(n.id));
+        for (Node n : book.nodes.values()) {
+            if (!n.folder && n.dim == dimension) points.add(new Point(n.id, n.hudColor));
+        }
     }
 
     void receive(Minecraft mc, WaypointPacket.Reply reply) {
