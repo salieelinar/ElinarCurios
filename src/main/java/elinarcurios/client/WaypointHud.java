@@ -32,6 +32,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import elinarcurios.ElinarCurios;
 import elinarcurios.client.HoneycombLayout.Point;
 import elinarcurios.client.HoneycombLayout.Slot;
+import elinarcurios.client.HoneycombLayout.Sphere;
 import elinarcurios.util.BagSettings;
 import elinarcurios.util.BagUtils;
 import elinarcurios.waypoint.WaypointBook;
@@ -55,8 +56,10 @@ public final class WaypointHud {
     private WorldClient world;
     private boolean ready, down, active, projected;
     private int dimension, range, retry, requestToken, travelToken, travelWait;
-    private double scanFraction = .176, lockYaw, lockPitch, pitchOverflow, focal;
-    private double cx, cy, radius, sense, curvature;
+    private double scanFraction = .176, lockYaw, lockPitch, pitchOverflow;
+    private double cx, cy, sense;
+    private int sphereDiameter = 100, tileSize = 100;
+    private Sphere sphere;
     private boolean idleMarkers, keepLockTarget;
     private HoneycombStyle style = HoneycombStyle.CYAN;
     private int transparency;
@@ -168,7 +171,8 @@ public final class WaypointHud {
         }
         range = BagSettings.hudRange(BagSettings.getFloat(bag, BagSettings.HUD_RANGE));
         idleMarkers = BagSettings.getBoolean(bag, BagSettings.HUD_IDLE_MARKERS);
-        curvature = HoneycombStyle.curvature(bag, mc.gameSettings.fovSetting);
+        sphereDiameter = (int) BagSettings.getFloat(bag, BagSettings.HUD_SPHERE_DIAMETER);
+        tileSize = (int) BagSettings.getFloat(bag, BagSettings.HUD_TILE_SIZE);
         style = HoneycombStyle.get((int) BagSettings.getFloat(bag, BagSettings.HUD_COLOR));
         transparency = (int) BagSettings.getFloat(bag, BagSettings.HUD_TRANSPARENCY);
         if (!ready && --retry <= 0) {
@@ -326,11 +330,10 @@ public final class WaypointHud {
         cx = event.resolution.getScaledWidth_double() * .5;
         cy = event.resolution.getScaledHeight_double() * .5;
         guiScale = event.resolution.getScaleFactor();
-        radius = Math.max(18, cy * .10);
         sense = 2 * cy * scanFraction;
         // The live projection belongs to world markers. Sprinting or drawing a bow must not
         // shift a locked selection under a stationary crosshair.
-        focal = cy / HoneycombLayout.tanHalfFov(mc.gameSettings.fovSetting);
+        sphere = new Sphere(cx, cy, mc.gameSettings.fovSetting, sphereDiameter, tileSize);
         long now = System.nanoTime();
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
@@ -384,9 +387,8 @@ public final class WaypointHud {
             if (!p.inFront) continue;
             if (Math.abs(p.markerX) > cx || Math.abs(p.markerY) > cy) continue;
             if (phase == Phase.SCAN) {
-                // Keep tracking the last tile while it shrinks just outside the scan circle.
-                p.x = p.markerX / radius;
-                p.y = p.markerY / radius;
+                // Keep tracking the last tile while it fades just outside the scan circle.
+                sphere.locate(p);
                 double captureRadius = p.visible ? sense + Math.max(1, cy * .012) : sense;
                 if (p.markerX * p.markerX + p.markerY * p.markerY <= captureRadius * captureRadius) captured.add(p);
             }
@@ -411,20 +413,15 @@ public final class WaypointHud {
 
     private void cells(Minecraft mc, long now) {
         boolean locked = phase == Phase.LOCKED;
-        double dx = locked ? -Math.toRadians(MathHelper.wrapAngleTo180_double(yaw(mc) - lockYaw)) * focal : 0;
-        double dy = locked ? -Math.toRadians(pitch(mc) - lockPitch + pitchOverflow) * focal : 0;
-        // The first locked frame keeps both the drawn grid and its highlighted destination.
-        if (keepLockTarget && dx * dx + dy * dy > .25) keepLockTarget = false;
-        if (page == 0) {
-            dx += layout.offsetX * radius;
-            dy += layout.offsetY * radius;
-        }
+        double dx = locked ? Math.toRadians(MathHelper.wrapAngleTo180_double(yaw(mc) - lockYaw)) : 0;
+        double dy = locked ? Math.toRadians(pitch(mc) - lockPitch + pitchOverflow) : 0;
+        sphere.turn(dx, dy);
+        // Keep the last scan selection until the view moves half a GUI pixel.
+        if (keepLockTarget && Math.hypot(dx, dy) * sphere.focal > .5) keepLockTarget = false;
         int bottom = HoneycombLayout.footerY(cy);
-        double zoom = layout.zoom(slots, radius, cy, curvature, now);
-        double inverseRadius = HoneycombLayout.inverseRadius(cy, curvature);
-        // Scale the grid and camera offset together so zooming never changes the cell under the crosshair.
-        for (Slot s : slots) s.project(radius * zoom, dx * zoom, dy * zoom, inverseRadius, now);
-        if (!keepLockTarget) target = HoneycombLayout.pick(slots, target, radius * zoom, !locked);
+        for (Slot s : slots) s.project(sphere, page == 0 ? layout.offsetX : 0, page == 0 ? layout.offsetY : 0, now);
+        if (!keepLockTarget || target == null || !target.onScreen)
+            target = HoneycombLayout.pick(slots, target, sphere.focal * sphere.pitch / sphere.radius, !locked);
         int focus = target == null ? -1 : target.point.id;
         if (focus != focusedId) {
             focusedId = focus;
@@ -451,31 +448,30 @@ public final class WaypointHud {
         GL11.glVertex2d(0, 4);
         GL11.glEnd();
         GL11.glEnable(GL11.GL_TEXTURE_2D);
+        String label = null;
         if (target != null) {
             Node n = book.nodes.get(target.point.id);
-            String label = n.name + "  " + Math.round(Math.sqrt(mc.thePlayer.getDistanceSq(n.x, n.y, n.z))) + " m";
+            label = n.name + "  " + Math.round(Math.sqrt(mc.thePlayer.getDistanceSq(n.x, n.y, n.z))) + " m";
             int editKey = KeyBindings.honeycombEdit.getKeyCode();
             if (editKey != Keyboard.KEY_NONE && pointingAtCell())
                 label += "   " + I18n.format("elinarcurios.hud.edit", GameSettings.getKeyDisplayString(editKey));
-            centered(mc, label, bottom, 0xffffd985);
         }
         String hint = I18n.format("elinarcurios.hud." + (locked ? "pick" : "scan"));
         if (locked && pageCount() > 1) hint += "   " + I18n.format("elinarcurios.hud.pages", page + 1, pageCount());
-        centered(mc, hint, bottom + 11, 0xffa9e5ed);
-    }
-
-    private void centered(Minecraft mc, String text, int y, int color) {
-        int left = -mc.fontRenderer.getStringWidth(text) / 2;
-        // A panned concave grid can extend behind the travel instructions.
-        Gui.drawRect(left - 3, y - 1, 3 - left, y + 10, 0xCC08151E);
-        mc.fontRenderer.drawStringWithShadow(text, left, y, color);
+        // A panned grid can extend behind the travel instructions.
+        int labelWidth = label == null ? 0 : mc.fontRenderer.getStringWidth(label);
+        int hintWidth = mc.fontRenderer.getStringWidth(hint);
+        int halfWidth = (Math.max(labelWidth, hintWidth) + 1) / 2 + 5;
+        Gui.drawRect(-halfWidth, (label == null ? bottom + 11 : bottom) - 3, halfWidth, bottom + 22, 0xFF08151E);
+        if (label != null) mc.fontRenderer.drawStringWithShadow(label, -labelWidth / 2, bottom, 0xffffd985);
+        mc.fontRenderer.drawStringWithShadow(hint, -hintWidth / 2, bottom + 11, 0xffa9e5ed);
     }
 
     private void drawTethers() {
         GL11.glColor4f(.45f, .82f, .9f, .38f);
         GL11.glBegin(GL11.GL_LINES);
         for (Slot s : slots) {
-            if (s != target && s.point.inFront) tether(s);
+            if (s != target && s.onScreen && s.point.inFront) tether(s);
         }
         if (target != null && target.point.inFront) {
             GL11.glColor4f(1, .8f, .36f, .85f);
@@ -504,25 +500,28 @@ public final class WaypointHud {
     }
 
     private void drawContents(Minecraft mc, Slot s, long now) {
-        if (s.size < 5) return;
+        if (!s.onScreen || s.opacity < .2) return;
         Node n = book.nodes.get(s.point.id);
-        // Keep icons inside narrow edge cells. The crosshair shows the full name and distance.
-        double width = Math.min(s.vx[0] - s.vx[4], s.vx[1] - s.vx[3]);
-        double height = s.vy[2] - s.vy[5];
+        double width = s.span(0);
+        double height = 2 * s.size;
         double top = s.y;
         double band = Math.min(mc.fontRenderer.FONT_HEIGHT + 1, height * .25);
-        int room = (int) Math.floor(Math.min(s.spanAt(top), s.spanAt(top + band)) - 2);
+        int room = (int) Math.floor(Math.min(width, s.span(band)) - 2);
         boolean caption = s.size >= 8 && height >= 16 && room >= 14;
-        int icon = (int) Math.min(Math.min(s.size * .84, height * .68), width * .72);
-        if (caption) icon = Math.min(icon, (int) (height * .46));
-        if (icon >= 3) {
-            GL11.glPushMatrix();
-            try {
-                GL11.glTranslated(s.x, s.y, 0);
-                icons.entryIcon(n.icon, n.itemIcon, 0, caption ? -icon / 2 - 1 : 0, icon);
-            } finally {
-                GL11.glPopMatrix();
+        // With a caption the upper icon corners must fit inside the inscribed circle.
+        int icon = (int) (caption ? (s.size * Math.sqrt(3) - 2) / Math.sqrt(5) : s.size);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(s.x, s.y, 0);
+            if (icon < 3) {
+                // The atlas needs at least three GUI units. Scale down a centered quad on
+                // small screens at the widest FOV instead of leaving a blank hexagon.
+                icon = 4;
+                GL11.glScaled(s.size / icon, s.size / icon, 1);
             }
+            icons.entryIcon(n.icon, n.itemIcon, 0, caption ? -icon / 2 - 1 : 0, icon);
+        } finally {
+            GL11.glPopMatrix();
         }
         if (caption) drawName(mc.fontRenderer, s, n.name, room, top, band, now);
     }

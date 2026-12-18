@@ -4,14 +4,13 @@ import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.client.resources.I18n;
-import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
 
 import elinarcurios.client.HoneycombLayout.Cell;
 import elinarcurios.client.HoneycombLayout.Point;
 import elinarcurios.client.HoneycombLayout.Slot;
-import elinarcurios.util.BagSettings;
+import elinarcurios.client.HoneycombLayout.Sphere;
 
 /** Stable wool metadata order. Each accent has a darker fill to keep the labels readable. */
 public enum HoneycombStyle {
@@ -53,11 +52,6 @@ public enum HoneycombStyle {
         return I18n.format("item.fireworksCharge." + dye);
     }
 
-    public static double curvature(ItemStack bag, float baseFov) {
-        return BagSettings.manualCurvature(bag) ? BagSettings.getFloat(bag, BagSettings.HUD_CURVATURE) / 100.0
-            : HoneycombLayout.autoCurvature(baseFov);
-    }
-
     void draw(List<Slot> slots, Slot target, int transparency) {
         // Vanilla's alpha threshold would otherwise discard the last ten percent of the slider.
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
@@ -73,8 +67,10 @@ public enum HoneycombStyle {
     }
 
     private void drawCell(Slot slot, boolean hot, float alpha) {
-        if (alpha > 0) polygon(slot, GL11.GL_POLYGON, hot ? selectedFill : fill, alpha);
-        polygon(slot, GL11.GL_LINE_LOOP, hot ? 0xFFCA52 : accent, hot ? 1F : .9F);
+        if (!slot.onScreen || slot.opacity <= 0) return;
+        float opacity = (float) slot.opacity;
+        if (alpha > 0) polygon(slot, GL11.GL_POLYGON, hot ? selectedFill : fill, alpha * opacity);
+        polygon(slot, GL11.GL_LINE_LOOP, hot ? 0xFFCA52 : accent, (hot ? 1F : .9F) * opacity);
     }
 
     private static void polygon(Slot slot, int mode, int rgb, float alpha) {
@@ -97,10 +93,11 @@ public enum HoneycombStyle {
     }
 
     /** Same projection, fill, border and icon atlas as the in-world HUD. */
-    public void preview(int x, int y, int transparency, double curvature) {
+    public void preview(int x, int y, int transparency, int diameter, int tileSize) {
         List<Slot> slots = Preview.SAMPLES;
-        // Keep the preview scale fixed while dragging. At 250% the outer corners still fit in 180 x 60.
-        for (Slot slot : slots) slot.project(20, 0, 0, curvature / 90, 200_000_000L);
+        // A fixed camera keeps both sliders visible in the 180 x 60 preview.
+        Sphere sphere = new Sphere(90, 51, 30, diameter, tileSize);
+        for (Slot slot : slots) slot.project(sphere, 0, 0, 200_000_000L);
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
@@ -126,7 +123,7 @@ public enum HoneycombStyle {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             int sideSize = (int) Math.round(slots.get(0).size * .75);
             Preview.ICONS.iconAt(2, (int) Math.round(slots.get(0).x), 0, sideSize);
-            Preview.ICONS.iconAt(1, 0, 0, 18);
+            Preview.ICONS.iconAt(1, 0, 0, (int) Math.round(slots.get(1).size * .9));
             Preview.ICONS.iconAt(12, (int) Math.round(slots.get(2).x), 0, sideSize);
         } finally {
             GL11.glPopMatrix();

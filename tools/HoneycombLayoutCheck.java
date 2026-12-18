@@ -8,6 +8,7 @@ import java.util.Set;
 import elinarcurios.client.HoneycombLayout.Cell;
 import elinarcurios.client.HoneycombLayout.Point;
 import elinarcurios.client.HoneycombLayout.Slot;
+import elinarcurios.client.HoneycombLayout.Sphere;
 
 /**
  * Run without Minecraft:
@@ -20,36 +21,35 @@ public final class HoneycombLayoutCheck {
         if (!ok) throw new AssertionError(message);
     }
 
-    private static void project(HoneycombLayout layout, double curvature, long now) {
-        for (Slot s : layout.slots) s.project(24, layout.offsetX * 24, layout.offsetY * 24, curvature / 276, now);
+    private static void project(HoneycombLayout layout, Sphere sphere, long now) {
+        for (Slot s : layout.slots)
+            s.project(sphere, layout.offsetX, layout.offsetY, now);
     }
 
-    private static void projection(double curvature) {
-        Slot s = new Slot(new Point(1), new Cell(0, 0), 0);
+    private static void projection(Sphere sphere) {
         long now = 200_000_000L;
-        s.project(24, 0, 0, curvature / 276, now);
-        check(s.x == 0 && s.y == 0 && s.size == 24 && s.underCrosshair(), "center moved or changed size");
-        check(curvature == 0 ? s.vy[2] == 24 * .965 : s.vy[2] > 24 * .965, "corners bent the wrong way");
-
-        double previous = 0;
-        for (int i = 1; i <= 100; i++) {
-            double distance = i * 12;
-            s.project(24, distance * .6, -distance * .8, curvature / 276, now);
-            double projected = Math.hypot(s.x, s.y);
-            check(projected > previous && projected < 2 * distance, "folded or unbounded projection");
-            check(s.spanAt(s.y) > 0, "tile lost its caption area");
-            if (curvature == 0) check(Math.abs(projected - distance) < 1e-9, "zero curvature was not flat");
-            if (curvature == 1) {
-                double cos = 276 / Math.hypot(276, distance);
-                double expected = distance * (2 - cos / (1 + (620.0 / 920.0) * (1 - cos)));
-                check(Math.abs(projected - expected) < 1e-9, "70 degree projection changed");
-            }
-            check(s.underCrosshair() == (i == 1), "wrong tile hit");
-            previous = projected;
+        Point p = new Point(1);
+        Slot s = new Slot(p, new Cell(0, 0), 0);
+        for (int i = 0; i <= 100; i++) {
+            p.markerX = i * 3.5;
+            p.markerY = i * -1.85;
+            sphere.locate(p);
+            s.project(sphere, p.x, p.y, now);
+            check(s.onScreen && Math.hypot(s.x - p.markerX, s.y - p.markerY) < 1e-9, "marker round trip");
+            check(s.size > 0 && s.span(0) > 0, "missing icon space");
+            if (i == 0 || i > 90) check(s.underCrosshair() == (i == 0), "wrong tile hit");
         }
+        for (double angle : new double[] { Math.PI / 2, Math.PI, -Math.PI }) {
+            sphere.turn(angle, 0);
+            s.project(sphere, 0, 0, now);
+            check(!s.onScreen && !s.underCrosshair(), "rear slot wrapped into view");
+            check(HoneycombLayout.pick(java.util.Collections.singletonList(s), null, 24, true) == null,
+                "offscreen slot was selectable");
+        }
+        sphere.turn(0, 0);
     }
 
-    private static void sweep(int fps, double curvature) {
+    private static void sweep(int fps, Sphere sphere) {
         HoneycombLayout layout = new HoneycombLayout();
         List<Point> points = new ArrayList<>();
         for (int i = 0; i < 29; i++) points.add(new Point(i));
@@ -72,7 +72,7 @@ public final class HoneycombLayoutCheck {
             check(Math.abs(layout.offsetX + x) < 1e-9 && Math.abs(layout.offsetY + y) < 1e-9,
                 "grid drift or jump when the initial point left the scan");
             for (Slot s : retained) check(s.point.slot == s, "retained point changed slots");
-            project(layout, curvature, now);
+            project(layout, sphere, now);
             Slot next = HoneycombLayout.pick(layout.slots, last, 24, true);
             check(next != null && next.point.visible, "picked an outgoing tile");
             if (last != next) changes++;
@@ -81,13 +81,13 @@ public final class HoneycombLayoutCheck {
         check(changes > 10, "sweep did not exercise focus changes");
         double x = last.x, y = last.y;
         layout.lock();
-        project(layout, curvature, 9_000_000_000L);
+        project(layout, sphere, 9_000_000_000L);
         check(layout.slots.contains(last) && last.x == x && last.y == y, "lock moved target");
         layout.clear();
         for (Point p : points) check(!p.visible && p.slot == null, "scan state survived reset");
     }
 
-    private static void boundary(double curvature) {
+    private static void boundary(Sphere sphere) {
         HoneycombLayout layout = new HoneycombLayout();
         Point a = new Point(1), b = new Point(2);
         b.x = 2;
@@ -98,13 +98,13 @@ public final class HoneycombLayoutCheck {
         Slot slot = a.slot;
         points.remove(a);
         layout.scan(points, 150_000_000L);
-        project(layout, curvature, 180_000_000L);
-        double size = slot.size;
+        project(layout, sphere, 180_000_000L);
+        double opacity = slot.opacity;
         check(HoneycombLayout.pick(layout.slots, slot, 24, true) == b.slot, "retiring tile was selectable");
         points.add(a);
         layout.scan(points, 180_000_000L);
-        project(layout, curvature, 180_000_000L);
-        check(a.slot == slot && Math.abs(slot.size - size) < 1e-5, "boundary reversal restarted the animation");
+        project(layout, sphere, 180_000_000L);
+        check(a.slot == slot && Math.abs(slot.opacity - opacity) < 1e-5, "boundary reversal restarted the animation");
         points.clear();
         layout.scan(points, 300_000_000L);
         layout.scan(points, 400_000_000L);
@@ -146,81 +146,112 @@ public final class HoneycombLayoutCheck {
         check(ids.size() == points.size() && layout.lockedPage(0, 0).contains(retained), "page loss");
     }
 
-    private static void denseGrid(double curvature) {
-        HoneycombLayout layout = new HoneycombLayout();
-        List<Point> points = new ArrayList<>();
-        for (int i = 0; i < HoneycombLayout.PAGE_SIZE; i++) points.add(new Point(i));
-        layout.scan(points, 0);
-        long now = 200_000_000L;
-        for (int halfHeight : new int[] { 120, 180, 240, 540 }) {
-            double radius = Math.max(18, halfHeight * .1);
-            int footer = HoneycombLayout.footerY(halfHeight);
-            double inverse = HoneycombLayout.inverseRadius(halfHeight, curvature);
-            double zoom = layout.zoom(layout.slots, radius, halfHeight, curvature, now);
-            check(zoom > 0 && zoom < 1, "full page did not shrink");
-            for (Slot s : layout.slots) {
-                s.project(radius * zoom, 0, 0, inverse, now);
-                for (double y : s.vy) check(Math.abs(y) < footer, "full page covered the travel hint");
+    private static long pairs, edges;
+    private static boolean separated(Slot a, Slot b) {
+        for (int i = 0, j = 5; i < 6; j = i++) {
+            double dx = a.vx[i] - a.vx[j], dy = a.vy[i] - a.vy[j];
+            boolean outside = true;
+            for (int k = 0; k < 6; k++) {
+                if (dx * (b.vy[k] - a.vy[j]) >= dy * (b.vx[k] - a.vx[j])) {
+                    outside = false;
+                    break;
+                }
             }
-            check(HoneycombLayout.pick(layout.slots, null, radius * zoom, false) == points.get(0).slot,
-                "zoom moved the center target");
-            for (Slot target : layout.slots) {
-                double r = radius * zoom;
-                for (Slot s : layout.slots)
-                    s.project(r, -target.cell.x * r, -target.cell.y * r, inverse, now);
-                check(HoneycombLayout.pick(layout.slots, null, r, false) == target, "unreachable locked tile");
+            if (outside) return true;
+        }
+        return false;
+    }
+
+    private static void checkTiles(List<Slot> slots, Sphere sphere, double yaw, double pitch, double ox, double oy) {
+        sphere.turn(yaw, pitch);
+        for (int i = 0; i < slots.size(); i++) {
+            Slot s = slots.get(i);
+            s.project(sphere, ox, oy, 200_000_000L);
+            if (!s.onScreen) continue;
+            check(s.opacity == 1 && s.size > 0, "invisible cell");
+            for (int k = 0; k < 6; k++) {
+                int next = (k + 1) % 6, after = (k + 2) % 6;
+                double dx = s.vx[next] - s.vx[k], dy = s.vy[next] - s.vy[k];
+                check(dx * (s.vy[after] - s.vy[k]) > dy * (s.vx[after] - s.vx[k]), "folded face");
+                check(Math.abs(s.corners[k].dot(s.corners[k]) - 1) < 1e-10, "corner off sphere");
+                for (int end = 0; end <= 1; end++) {
+                    double gap = 2 * sphere.radius * Math.asin(s.normals[k].dot(s.corners[(k + end) % 6]));
+                    check(Math.abs(gap - .06) < 1e-9, "surface gap changed");
+                }
+                edges++;
+            }
+            for (int j = 0; j < i; j++) {
+                Slot b = slots.get(j);
+                if (!b.onScreen) continue;
+                check(separated(s, b) || separated(b, s), "overlap in projected polygons");
+                pairs++;
             }
         }
     }
 
-    private static void partialRings(double curvature) {
+    private static void aimAtEveryTile(List<Slot> slots, Sphere sphere, double ox, double oy) {
+        checkTiles(slots, sphere, 0, 0, ox, oy);
+        for (Slot target : slots) {
+            double yaw = Math.atan2(target.center.x, target.center.z);
+            double pitch = Math.asin(target.center.y);
+            double original = target.corners[1].dot(target.corners[4]);
+            checkTiles(slots, sphere, yaw, pitch, ox, oy);
+            check(original == target.corners[1].dot(target.corners[4]), "camera moved the mesh");
+            check(HoneycombLayout.pick(slots, null, 24, false) == target, "unreachable locked tile");
+        }
+    }
+
+    private static void denseGrid() {
         HoneycombLayout layout = new HoneycombLayout();
         List<Point> points = new ArrayList<>();
-        for (int n = 1; n <= HoneycombLayout.PAGE_SIZE; n++) {
-            Point point = new Point(n);
-            point.x = 1.5;
-            point.y = 1;
-            points.add(point);
-            layout.scan(points, 0);
-            for (int h : new int[] { 120, 270, 540 }) {
-                double radius = Math.max(18, h * .1);
-                long now = 200_000_000L;
-                double r = radius * layout.zoom(layout.slots, radius, h, curvature, now);
-                check(r > 0 && r <= radius, "invalid partial ring scale");
-                for (Slot s : layout.slots) {
-                    s.project(r, layout.offsetX * r, layout.offsetY * r, HoneycombLayout.inverseRadius(h, curvature), now);
-                    for (double y : s.vy) check(Math.abs(y) <= HoneycombLayout.footerY(h) - 4,
-                        "partial ring covered hint at count " + n);
+        for (int i = 0; i < 2 * HoneycombLayout.PAGE_SIZE; i++) points.add(new Point(i));
+        layout.scan(points, 0);
+        layout.lock();
+        List<Slot> next = layout.lockedPage(1, 200_000_000L);
+        for (int h : new int[] { 120, 180, 270, 540 }) {
+            for (int fov : new int[] { 30, 70, 90, 110 }) {
+                for (int diameter : new int[] { 75, 100, 150 }) {
+                    double previous = 0;
+                    for (int tile : new int[] { 75, 100, 150 }) {
+                        Sphere sphere = new Sphere(h * 16 / 9.0, h, fov, diameter, tile);
+                        checkTiles(layout.slots, sphere, 0, 0, 0, 0);
+                        check(layout.slots.get(0).size > previous, "tile size slider ineffective");
+                        previous = layout.slots.get(0).size;
+                        checkTiles(next, sphere, .29, -.48, 0, 0);
+                        for (int i = -36; i <= 36; i++) {
+                            double dx = i * Math.PI / 36;
+                            checkTiles(layout.slots, sphere, dx, .8 * Math.sin(dx * 3), 0, 0);
+                        }
+                        aimAtEveryTile(layout.slots, sphere, 0, 0);
+                    }
                 }
             }
         }
-    }
-
-    private static void fov() {
-        check(HoneycombLayout.autoCurvature(70) == 1, "default FOV changed");
-        check(HoneycombLayout.autoCurvature(Double.NaN) == 1, "invalid FOV fallback");
-        double previous = 0;
-        for (int degrees = 30; degrees <= 110; degrees++) {
-            double curvature = HoneycombLayout.autoCurvature(degrees);
-            check(curvature > previous && curvature < 2.5, "auto mode out of range");
-            double focal = 270 / Math.tan(Math.toRadians(degrees / 2.0));
-            double ratio = focal * HoneycombLayout.inverseRadius(270, curvature);
-            check(Math.abs(ratio - 1 / (1.15 * Math.tan(Math.toRadians(35)))) < 1e-9, "FOV mismatch");
-            previous = curvature;
+        for (int diameter = 75; diameter <= 150; diameter++) {
+            for (int tile = 75; tile <= 150; tile++) {
+                Sphere sphere = new Sphere(426, 240, 70, diameter, tile);
+                checkTiles(layout.slots, sphere, .23, -.21, 0, 0);
+            }
         }
+        // A full page near the edge of the largest possible scan circle.
+        Sphere wide = new Sphere(160, 120, 110, 75, 150);
+        Point edge = new Point(1);
+        edge.markerX = 86;
+        wide.locate(edge);
+        aimAtEveryTile(layout.slots, wide, edge.x, 0);
+        aimAtEveryTile(next, wide, 0, 0);
     }
 
     public static void main(String[] args) {
-        fov();
-        for (double curvature : new double[] { 0, HoneycombLayout.autoCurvature(30), 1,
-            HoneycombLayout.autoCurvature(90), HoneycombLayout.autoCurvature(110), 2.5 }) {
-            projection(curvature);
-            for (int fps : new int[] { 30, 60, 144 }) sweep(fps, curvature);
-            boundary(curvature);
-            denseGrid(curvature);
-            partialRings(curvature);
+        for (int percent : new int[] { 75, 100, 150 }) {
+            Sphere sphere = new Sphere(426, 240, 70, percent, 100);
+            projection(sphere);
+            for (int fps : new int[] { 30, 60, 144 }) sweep(fps, sphere);
+            boundary(sphere);
         }
         pages();
-        System.out.println("PASS base FOV, 0-250% curvature, movement, boundary reversal, lock, dense and overflow pages");
+        denseGrid();
+        System.out.println("PASS sphere, scan/lock, boundary, paging, " + pairs
+            + " separated projected pairs and " + edges + " fixed surface insets");
     }
 }

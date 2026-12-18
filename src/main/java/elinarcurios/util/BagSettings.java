@@ -76,11 +76,10 @@ public final class BagSettings {
     public static final int PREVENT_DISARM = 44;
     public static final int BLOCK_CLEAR = 45;
     public static final int AE_PICKUP = 46;
-    // Keep the old surface selector's wire slot reserved. Old saves and packets must start in Auto.
-    private static final int RETIRED_SURFACE = 47;
-    public static final int HUD_CURVE_MODE = 48;
-    public static final int HUD_CURVATURE = 49;
-    public static final int COUNT = 50;
+    // Never reinterpret the old surface / curvature packet slots (47-49) as a radius.
+    public static final int HUD_SPHERE_DIAMETER = 50;
+    public static final int HUD_TILE_SIZE = 51;
+    public static final int COUNT = 52;
     private static final String AE_KEY = "aeSecurityKey";
 
     /** The last detent has no distance cutoff. */
@@ -89,8 +88,8 @@ public final class BagSettings {
         return step == 7 ? Integer.MAX_VALUE : 64 << step;
     }
 
-    public static boolean manualCurvature(ItemStack bag) {
-        return getFloat(bag, HUD_CURVE_MODE) == 1F;
+    private static boolean retired(int id) {
+        return id >= 47 && id <= 49;
     }
 
     /** NBT keys, in setting id order. */
@@ -100,7 +99,8 @@ public final class BagSettings {
         "buffMineLight", "buffWellFed", "buffVampiricAura", "buffSoulCross", "itemMagnetRadius", "tossDelaySeconds",
         "hudRange", "hudIdleMarkers", "hudTransparency", "hudColor", "showBackpack", "catModel", "catPaws", "catHelmet",
         "protection", "damageImmunity", "deathImmunity", "cleanse", "extinguish", "clearWarp", "hazmat", "apiarist",
-        "spaceSuit", "preventDisarm", "blockClear", "aePickup", "hudSurfaceChoice", "hudCurveMode", "hudCurvature" };
+        "spaceSuit", "preventDisarm", "blockClear", "aePickup", "hudSurfaceChoice", "hudCurveMode", "hudCurvature",
+        "hudSphereDiameter", "hudTileSize" };
 
     /** Translation keys of the labels, in setting id order. */
     public static final String[] LANG_KEYS = { "elinarcurios.config.flight", "elinarcurios.config.flySpeed",
@@ -119,18 +119,19 @@ public final class BagSettings {
         "elinarcurios.config.deathImmunity", "elinarcurios.config.cleanse", "elinarcurios.config.extinguish",
         "elinarcurios.config.clearWarp", "elinarcurios.config.hazmat", "elinarcurios.config.apiarist",
         "elinarcurios.config.spaceSuit", "elinarcurios.config.preventDisarm", "elinarcurios.config.blockClear",
-        "elinarcurios.config.aePickup", null, "elinarcurios.config.hudCurvature", "elinarcurios.config.hudCurvature" };
+        "elinarcurios.config.aePickup", null, null, null, "elinarcurios.config.hudSphereDiameter",
+        "elinarcurios.config.hudTileSize" };
 
     private static final boolean[] BOOLEAN = { true, false, false, true, true, false, false, true, true, true, true,
         true, false, false, false, false, false, false, false, false, false, false, true, true, true, false, false,
         false, true, false, false, true, false, true, false, true, true, true, true, true, true, true, true, true, true,
-        true, true, false, false, false };
+        true, true, false, false, false, false, false };
     private static final float[] DEFAULTS = { 1F, 0F, 0F, 0F, 0F, 0F, 0F, 1F, 1F, 1F, 1F, 1F, 0F, 0F, 0F, 0F, 0F, 0F,
         0F, 0F, 0F, 0F, 0F, 0F, 0F, 0F, 3F, 4F, 1F, 15F, 9F, 1F, 0F, 1F, 0F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F,
-        0F, 1F, 0F, 100F };
+        0F, 1F, 0F, 100F, 100F, 100F };
     private static final float[] MAXIMUMS = { 1F, 6F, 8F, 1F, 1F, 8F, 15F, 1F, 1F, 1F, 1F, 1F, 65535F, 64F, 5F, 10F,
         10F, 10F, 10F, 10F, 8F, 15F, 1F, 1F, 1F, 64F, 640F, 7F, 1F, 100F, 15F, 1F, 1F, 1F, 3F, 1F, 1F, 1F, 1F, 1F, 1F,
-        1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 250F };
+        1F, 1F, 1F, 1F, 1F, 1F, 1F, 1F, 250F, 150F, 150F };
 
     private BagSettings() {}
 
@@ -139,7 +140,7 @@ public final class BagSettings {
     }
 
     public static boolean isChoice(int id) {
-        return id == CAT_MODEL || id == CAT_HELMET || id == HUD_CURVE_MODE;
+        return id == CAT_MODEL || id == CAT_HELMET;
     }
 
     public static boolean visibleForModel(ItemStack bag, int id) {
@@ -153,7 +154,8 @@ public final class BagSettings {
         if (id >= HEALTH_BONUS && id <= MINE_LIGHT) return 2;
         if (id >= PROTECTION && id <= BLOCK_CLEAR) return PAGE_PROTECTION;
         if (id == AE_PICKUP || (id >= BUFF_WELL_FED && id <= TOSS_DELAY_SECONDS)) return PAGE_EFFECTS;
-        if (id == HUD_CURVE_MODE || id == HUD_CURVATURE || (id >= HUD_RANGE && id <= HUD_COLOR)) return PAGE_WAYPOINTS;
+        if (id == HUD_SPHERE_DIAMETER || id == HUD_TILE_SIZE || (id >= HUD_RANGE && id <= HUD_COLOR))
+            return PAGE_WAYPOINTS;
         if (id >= SHOW_BACKPACK && id <= CAT_HELMET) return PAGE_APPEARANCE;
         return 0;
     }
@@ -166,8 +168,9 @@ public final class BagSettings {
         if (page == PAGE_PROTECTION) return id - PROTECTION;
         if (id == AE_PICKUP) return TOSS_DELAY_SECONDS - BUFF_WELL_FED + 1;
         if (page == PAGE_EFFECTS) return id - BUFF_WELL_FED;
-        if (id == HUD_CURVE_MODE || id == HUD_CURVATURE) return 2;
-        if (page == PAGE_WAYPOINTS) return id - HUD_RANGE + (id >= HUD_TRANSPARENCY ? 1 : 0);
+        if (id == HUD_SPHERE_DIAMETER) return 2;
+        if (id == HUD_TILE_SIZE) return 3;
+        if (page == PAGE_WAYPOINTS) return id - HUD_RANGE + (id >= HUD_TRANSPARENCY ? 2 : 0);
         if (page == PAGE_APPEARANCE) return Math.min(2, id - SHOW_BACKPACK);
         return 0;
     }
@@ -187,6 +190,7 @@ public final class BagSettings {
     }
 
     public static float minValue(final int id) {
+        if (id == HUD_SPHERE_DIAMETER || id == HUD_TILE_SIZE) return 75F;
         return id == TOSS_DELAY_SECONDS ? 1F : 0F;
     }
 
@@ -228,23 +232,24 @@ public final class BagSettings {
     }
 
     public static boolean editable(ItemStack bag, int id) {
-        if (id == RETIRED_SURFACE) return false;
-        if (id == HUD_CURVATURE) return manualCurvature(bag);
+        if (retired(id)) return false;
         if (id == AE_PICKUP) return aeKey(bag) != null;
         return !isProtectionOption(id) || getBoolean(bag, PROTECTION);
     }
 
     public static float getFloat(final ItemStack stack, final int id) {
         if (id < 0 || id >= COUNT) return 0F;
-        if (id == RETIRED_SURFACE) return DEFAULTS[id];
+        if (retired(id)) return DEFAULTS[id];
         final NBTTagCompound tag = peekTag(stack);
         if (tag == null || !tag.hasKey(KEYS[id])) return DEFAULTS[id];
         if (id == AE_PICKUP && !tag.hasKey(AE_KEY, NBT.TAG_LONG)) return 0F;
         // Booleans are stored as NBT booleans (byte tags); reading them with getFloat would
         // throw a ClassCastException, so they take a separate path.
         if (isBoolean(id)) return tag.getBoolean(KEYS[id]) ? 1F : 0F;
-        if (id == HUD_COLOR || id == HUD_TRANSPARENCY || id == HUD_CURVATURE || isChoice(id))
-            return clamp(id, tag.getFloat(KEYS[id]));
+        if (id == HUD_COLOR || id == HUD_TRANSPARENCY
+            || id == HUD_SPHERE_DIAMETER
+            || id == HUD_TILE_SIZE
+            || isChoice(id)) return clamp(id, tag.getFloat(KEYS[id]));
         return tag.getFloat(KEYS[id]);
     }
 
@@ -258,7 +263,8 @@ public final class BagSettings {
             || id == TOSS_DELAY_SECONDS
             || id == HUD_RANGE
             || id == HUD_TRANSPARENCY
-            || id == HUD_CURVATURE
+            || id == HUD_SPHERE_DIAMETER
+            || id == HUD_TILE_SIZE
             || id == HUD_COLOR) return Math.max(minValue(id), Math.min(Math.round(value), maxValue(id)));
         final float max = maxValue(id);
         if (value < 0F) return 0F;
@@ -268,7 +274,7 @@ public final class BagSettings {
     /** Writes a value (clamped to its range). Returns the value actually stored. */
     public static float set(final ItemStack stack, final int id, float value) {
         if (stack == null || id < 0 || id >= COUNT) return 0F;
-        if (id == RETIRED_SURFACE) return DEFAULTS[id];
+        if (retired(id)) return DEFAULTS[id];
         if (id == AE_PICKUP && aeKey(stack) == null) return 0F;
         value = clamp(id, value);
         if (isBoolean(id)) getTag(stack).setBoolean(KEYS[id], value != 0F);
